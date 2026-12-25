@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iron Harbor</title>
+<meta name="claude:search" content="Iron Harbor is a realistic 3D first-person shooter that runs in the browser. The player fights waves of masked soldiers through a rain-soaked container port at sunset, using a rifle, shotgun, pistol and grenades, or creates an online multiplayer room and fights friends in a free-for-all deathmatch with a room code. FPS game, wave survival, military shooter, similar to Call of Duty style survival modes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3efe6;--dim:#f3efe6b8;--hot:#ff5a2c;--gold:#f1c46b}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#17191b;color:var(--ink);font:500 17px/1.4 "Saira Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ui{position:fixed;inset:0;pointer-events:none}
+h1{font-weight:800;font-size:clamp(56px,11vw,150px);line-height:.84;letter-spacing:-.01em}
+.panel{position:absolute;inset:0;display:none;pointer-events:auto;overflow:auto}
+[data-state=load] #load,[data-state=menu] #menu,[data-state=pause] #pause,[data-state=over] #over{display:flex}
+#load{flex-direction:column;justify-content:flex-end;padding:7vmin;background:#17191b;gap:14px}
+#load .bar{height:4px;background:#ffffff22;max-width:520px}#lfill{height:100%;background:var(--hot);transform-origin:left;transform:scaleX(0)}
+#menu{flex-direction:column;justify-content:space-between;gap:28px;padding:6vmin;background:linear-gradient(90deg,#0c0d0fd9 0,#0c0d0f8c 38%,transparent 72%)}
+#menu p.lead{font-size:21px;max-width:25em;margin-top:18px;color:var(--ink)}
+button,select{font:inherit;color:inherit}
+.go{pointer-events:auto;border:0;background:var(--hot);color:#160803;font-weight:800;font-size:28px;line-height:1;padding:18px 44px;cursor:pointer;margin-top:26px;transition:background .15s}
+.go:hover{background:#ff7a52}.alt{background:#f3efe624;color:var(--ink)}.alt:hover{background:#f3efe640}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.keys{display:flex;flex-wrap:wrap;gap:10px 26px;max-width:760px;color:var(--dim)}.keys b{color:var(--ink);font-weight:700;margin-right:7px}
+.set{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;color:var(--dim)}.set label{display:flex;align-items:center;gap:10px;min-height:44px}
+select{background:#0d0f11;border:1px solid #f3efe655;padding:8px 12px;font-size:17px}input[type=range]{accent-color:var(--hot);width:140px;height:44px}
+#pause,#over{flex-direction:column;align-items:flex-start;justify-content:center;gap:20px;padding:8vmin;background:#0c0d0fb8}
+#pause h1,#over h1{font-size:clamp(48px,8vw,104px)}.row{display:flex;gap:14px;flex-wrap:wrap}
+#stats{display:flex;flex-wrap:wrap;gap:16px 44px;color:var(--dim);font-size:19px}#stats b{display:block;color:var(--ink);font-size:44px;line-height:1;font-weight:700}
+#hud{position:absolute;inset:0;display:none;text-shadow:0 1px 3px #000a}
+[data-state=play] #hud,[data-state=pause] #hud{display:block}
+#cross{--g:10px;position:absolute;left:50%;top:50%}#cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#cross i:nth-child(1){width:2px;height:9px;left:-1px;bottom:var(--g)}#cross i:nth-child(2){width:2px;height:9px;left:-1px;top:var(--g)}#cross i:nth-child(3){height:2px;width:9px;top:-1px;right:var(--g)}#cross i:nth-child(4){height:2px;width:9px;top:-1px;left:var(--g)}#cross i:nth-child(5){width:2px;height:2px;left:-1px;top:-1px}
+#hit{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0;--c:#fff;background:linear-gradient(45deg,var(--c) 0 0) 0 0/0 0;transform:rotate(45deg)}
+#hit::before,#hit::after{content:"";position:absolute;background:linear-gradient(90deg,var(--c) 30%,transparent 30% 70%,var(--c) 70%);left:0;right:0;top:16px;height:2.5px}#hit::after{transform:rotate(90deg)}
+#hit.head{--c:var(--gold)}#hit.kill{--c:var(--hot)}#hit.on{animation:hm .28s ease-out}@keyframes hm{0%{opacity:1;transform:rotate(45deg) scale(1.35)}100%{opacity:0;transform:rotate(45deg) scale(.95)}}
+#dirs{position:absolute;left:50%;top:50%}.dir{position:absolute;width:0;height:0}.dir::before{content:"";position:absolute;left:-60px;top:-190px;width:120px;height:26px;background:radial-gradient(60px 26px at 50% 100%,#ff3a1ee0,transparent);animation:fd .9s forwards}@keyframes fd{to{opacity:0}}
+#radar{position:absolute;left:28px;top:28px;width:168px;height:168px;border-radius:50%;box-shadow:0 0 0 2px #f3efe640}
+#top{position:absolute;right:32px;top:24px;text-align:right}#score{font-size:44px;font-weight:700;line-height:1}#top p{color:var(--ink)}#top p b{color:var(--gold)}
+#feed{position:absolute;right:32px;top:112px;text-align:right;font-size:19px;font-weight:600}#feed div{animation:in .18s}#feed b{color:var(--gold);margin-left:10px}@keyframes in{from{opacity:0;transform:translateX(18px)}}
+#hp{position:absolute;left:32px;bottom:30px;width:min(270px,34vw)}#hpn{font-size:40px;font-weight:700;line-height:1}#hp .bar{height:6px;background:#0007;margin-top:6px}#hpfill{height:100%;background:var(--ink);transform-origin:left}#hp.low #hpfill{background:var(--hot)}#hp.low #hpn{color:var(--hot)}
+#ammo{position:absolute;right:32px;bottom:26px;text-align:right}#mag{font-size:68px;font-weight:700;line-height:.9}#mag.low{color:var(--hot)}#res{font-size:30px;font-weight:600;margin-left:8px;color:var(--ink)}
+#hint{position:absolute;left:0;right:0;top:61%;text-align:center;font-size:20px;font-weight:600}
+#banner{position:absolute;left:0;right:0;top:19%;text-align:center;opacity:0}#banner h2{font-size:clamp(44px,7vw,84px);line-height:1;font-weight:800}#banner p{font-size:22px}#banner.on{animation:bn 3.6s}@keyframes bn{0%{opacity:0;transform:translateY(12px)}8%,75%{opacity:1;transform:none}100%{opacity:0}}
+#touch{position:absolute;inset:0;display:none;pointer-events:auto}.touch[data-state=play] #touch{display:block}#touch button{position:absolute;width:62px;height:62px;border-radius:50%;border:2px solid #fff7;background:#0006;font-size:15px;font-weight:700}
+#tfire{right:28px;bottom:120px;width:84px!important;height:84px!important;background:#ff5a2c88!important}#tads{right:126px;bottom:112px}#tjump{right:30px;bottom:216px}#trel{right:200px;bottom:44px}#tnade{right:112px;bottom:190px}#tswap{right:126px;bottom:38px}#tpause{left:50%;top:14px;width:52px!important;height:44px!important;border-radius:8px!important}
+.modes{margin-top:22px}.modes .go{margin-top:0}.online{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:18px}.online label{display:grid;gap:4px;color:var(--dim)}.online input{font:600 22px "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink);background:#0d0f11;border:1px solid #f3efe655;height:52px;width:150px;padding:0 12px;user-select:text;-webkit-user-select:text}#code{text-transform:uppercase}.online .go{height:52px;padding:0 22px;font-size:22px}#note{min-height:26px;margin-top:10px;font-size:19px;color:var(--gold);max-width:32em}
+#room,.invite{display:none}[data-online] #room,[data-online] .invite{display:block}[data-online] #top,[data-online] #restart{display:none}
+#room{position:absolute;right:24px;top:20px;width:266px;padding:8px 12px;background:#0c0d0f99}#room>p{text-align:right}#room b{color:var(--gold)}#room .head,#board div{display:grid;grid-template-columns:minmax(0,1fr) 46px 56px;text-align:right}#room .head{font-size:15px;color:var(--dim)}#room span:first-child{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#board{font-size:20px;font-weight:600}#board .me{color:var(--gold)}#alone{font-size:16px;margin-top:6px}
+[data-online] #feed{right:auto;left:32px;top:212px;text-align:left}#feed .mine{color:var(--gold)}.invite b{color:var(--gold)}.invite .row{margin:10px 0}#copied{min-height:24px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.touch .keys{display:none}
+[data-state=play]{cursor:none}
+@media(max-width:700px),(max-height:480px){#room{right:14px;top:64px;width:180px}[data-online] #feed{left:14px;top:132px}#radar{width:110px;height:110px;left:14px;top:14px}#top{right:14px;top:10px}#feed{right:14px;top:92px}#hp{left:14px;bottom:14px}#ammo{right:14px;bottom:8px}.touch #ammo{right:auto;left:50%;transform:translateX(-50%)}#mag{font-size:44px}}
+@media(prefers-reduced-motion:reduce){#banner.on,#feed div{animation-timing-function:steps(1)}}
+</style>
+</head>
+<body data-state="load">
+<canvas id="view"></canvas>
+<div id="ui">
+  <div id="hud">
+    <canvas id="radar" aria-hidden="true"></canvas>
+    <div id="top"><div id="score">0</div><p>Wave <b id="wave">-</b> &nbsp; Hostiles <b id="left">0</b></p></div>
+    <div id="room"><p>Room <b id="rcode"></b></p><div class="head"><span>Player</span><span>Kills</span><span>Deaths</span></div><div id="board"></div><p id="alone" hidden>Waiting for players. Press Esc to invite.</p></div><div id="feed"></div><div id="cross"><i></i><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dirs"></div><div id="hint"></div>
+    <div id="banner"><h2></h2><p></p></div>
+    <div id="hp"><div id="hpn">100</div><div class="bar"><div id="hpfill"></div></div></div>
+    <div id="ammo"><span id="mag">30</span><span id="res">180</span><p><span id="wname"></span> &nbsp; Grenades <span id="nades">3</span></p></div>
+  </div>
+  <div id="touch"><button id="tfire">Fire</button><button id="tads">Aim</button><button id="tjump">Jump</button><button id="trel">Load</button><button id="tnade">Nade</button><button id="tswap">Swap</button><button id="tpause">II</button></div>
+  <section class="panel" id="load"><h1>Iron<br>Harbor</h1><p id="ltext">Loading the 3D engine</p><div class="bar"><div id="lfill"></div></div></section>
+  <section class="panel" id="menu">
+    <div><h1>Iron<br>Harbor</h1><p class="lead">A private army has taken the container port. Hold the yard alone, or open a room and fight your friends.</p><div class="modes"><button class="go" id="play">Play solo</button>
+      <div class="online"><label>Your name <input id="nick" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Player"></label><button class="go alt" id="create">Create room</button><label>Room code <input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label><button class="go alt" id="join">Join room</button></div><p id="note" role="status"></p></div></div>
+    <div><p class="keys"><span><b>WASD</b>Move</span><span><b>Mouse</b>Look and fire</span><span><b>Right click</b>Aim</span><span><b>Shift</b>Sprint</span><span><b>Space</b>Jump</span><span><b>C</b>Crouch</span><span><b>R</b>Reload</span><span><b>1 2 3</b>Weapons</span><span><b>G</b>Grenade</span><span><b>Esc</b>Pause</span></p>
+    <div class="set"><label>Graphics <select class="quality" id="q1"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label><span>Best score <b id="best">0</b></span></div></div>
+  </section>
+  <section class="panel" id="pause"><h1>Paused</h1><div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="restart">Restart</button></div>
+    <div class="invite"><p>Room <b id="prcode"></b>. The fight goes on while this menu is open.</p><div class="row"><button class="go alt" id="copy">Copy invite</button><button class="go alt" id="leave">Leave room</button></div><p id="copied" role="status"></p></div>
+    <div class="set"><label>Graphics <select class="quality" id="q2"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label><label>Mouse speed <input type="range" id="sens" min=".2" max="3" step=".05"></label><label>Volume <input type="range" id="vol" min="0" max="1" step=".02"></label></div></section>
+  <section class="panel" id="over"><h1>You fell</h1><div id="stats"></div><button class="go" id="again">Play again</button></section>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+const fail = e => { console.error(e); document.getElementById('ltext').textContent = 'The game could not start: ' + (e?.message || e) + '. It needs an internet connection and a browser with WebGL 2.'; };
+try {
+  const T = await import('three');
+  window.THREE = T; window.RoundedBoxGeometry = (await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js')).RoundedBoxGeometry;
+  for (const f of ['core', 'render', 'world', 'weapons', 'enemy', 'fx', 'net', 'game']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = ok; s.onerror = () => no(new Error('missing js/' + f + '.js')); document.head.append(s); });
+  await boot();
+} catch (e) { fail(e); }
+</script>
+</body>
+</html>

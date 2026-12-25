@@ -74,14 +74,14 @@ class Remote extends Enemy {
 const Net = {
   on: false, link: null, code: '', id: '', peers: new Map(), ev: [], eid: 1, k: 0, d: 0, m: 1, life: 1, name: 'Player', pend: new Map(), t: 0, safe: 0, resp: 0, overT: 0, by: null, looks: 0, busy: false,
   async open(code, create) {
-    if (this.busy || this.on) return; this.busy = true; this.name = cleanName($('nick').value); $('nick').value = this.name; store.set('name', this.name); code = cleanCode(code); note(create ? 'Creating the room' : 'Joining room ' + code.toUpperCase()); Audio3.init();
+    if (this.busy || this.on) return; this.busy = true; this.name = cleanName($('nick').value); $('nick').value = this.name; document.body.dataset.sheet = 'online'; goMobile(); store.set('name', this.name); code = cleanCode(code); note(create ? 'Creating the room' : 'Joining room ' + code.toUpperCase()); Audio3.init();
     try {
       if (code.length !== 5) throw new Error('A room code has 5 letters or numbers'); this.code = code; const early = []; let live = false; const cb = { state: (i, s) => live ? this.state(i, s) : early.push([i, s]), leave: i => this.leftPeer(i), end: m => { if (this.on) this.leave(m); } };
       this.link = await (hosted() ? claudeLink : directLink)(code, create, cb); this.id = this.link.id; Object.assign(this, { on: true, k: 0, d: 0, m: 1, life: this.life + 1, ev: [], overT: 0, resp: 0, by: null }); this.peers.clear(); this.pend.clear(); live = true; Game.startPvp(); for (const e of early) this.state(...e);
       this.spawn(); this.send(true); try { location.hash = 'room-' + code; } catch { } note(''); $('rcode').textContent = code.toUpperCase(); $('prcode').textContent = code.toUpperCase(); banner('Room ' + code.toUpperCase(), 'First to ' + PVP.limit + ' kills wins'); this.board();
     } catch (e) { console.warn(e); note((e?.message || 'Could not connect') + '.'); this.link?.close(); this.link = null; } finally { this.busy = false; }
   },
-  leave(msg = '') { if (!this.on) return; this.on = false; this.link?.close(); this.link = null; for (const p of this.peers.values()) { p.r.remove(); } Game.enemies = Game.enemies.filter(e => !(e instanceof Remote)); this.peers.clear(); Game.toMenu(); $('code').value = this.code.toUpperCase(); note(msg ? msg + '.' : ''); },
+  leave(msg = '') { if (!this.on) return; this.on = false; this.link?.close(); this.link = null; for (const p of this.peers.values()) { p.r.remove(); } Game.enemies = Game.enemies.filter(e => !(e instanceof Remote)); this.peers.clear(); Game.toMenu(); $('code').value = this.code.toUpperCase(); if (msg) document.body.dataset.sheet = 'online'; note(msg ? msg + '.' : ''); },
   push(type, ...a) { this.ev.push([this.eid++, type, ...a.map(x => typeof x === 'number' ? Math.round(x * 1000) / 1000 : x)]); if (this.ev.length > PVP.ring) this.ev.shift(); },
   hit(r, n, dir, part) { const h = this.pend.get(r.nid) || { n: 0, part, dir }; h.n += n * PVP.dmg; if (part === 'head') h.part = 'head'; h.dir = dir.clone(); this.pend.set(r.nid, h); },
   send(now) {
@@ -106,7 +106,7 @@ const Net = {
   },
   killed(killer, victimId, victim, part) {
     const mine = killer === this.id && victimId !== this.id, who = mine ? this.name : this.peers.get(killer)?.name; this.say(!who || killer === victimId ? victim + ' blew themselves up' : `${who} ${part === 1 ? 'headshot' : part === 2 ? 'blew up' : 'killed'} ${victim}`, mine);
-    if (mine && this.overT <= 0) { this.k++; hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
+    if (mine && this.overT <= 0) { buzz(25); this.k++; hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
   },
   died() { const b = this.by, part = b ? b.part : 2, d = b ? b.dir : v3(0, 0, 1); this.d++; this.push('k', b ? b.id : this.id, part, d.x, d.y, d.z); this.resp = PVP.respawn; this.killed(b ? b.id : this.id, this.id, this.name, part); banner(b ? 'Killed by ' + b.name : 'You blew yourself up', 'Back in ' + PVP.respawn + ' seconds'); this.send(true); },
   spawn() {
@@ -125,7 +125,7 @@ const Net = {
 };
 function note(t) { $('note').textContent = t; }
 function bindNet() {
-  $('nick').value = store.get('name', ''); const h = cleanCode(/room-/.test(location.hash) ? location.hash : ''); const invite = c => { $('code').value = c.toUpperCase(); $('join').classList.remove('alt'); $('join').textContent = 'Join room ' + c.toUpperCase(); note('You were invited to room ' + c.toUpperCase() + '. Type your name and join.'); }; if (h.length === 5) invite(h); addEventListener('hashchange', () => { const c = cleanCode(/room-/.test(location.hash) ? location.hash : ''); if (c.length === 5 && !Net.on) invite(c); });
+  $('nick').value = store.get('name', ''); const h = cleanCode(/room-/.test(location.hash) ? location.hash : ''); const invite = c => { document.body.dataset.sheet = 'online'; $('create').classList.add('alt'); $('code').value = c.toUpperCase(); $('join').classList.remove('alt'); $('join').textContent = 'Join room ' + c.toUpperCase(); note('You were invited to room ' + c.toUpperCase() + '. Type your name and join.'); }; if (h.length === 5) invite(h); addEventListener('hashchange', () => { const c = cleanCode(/room-/.test(location.hash) ? location.hash : ''); if (c.length === 5 && !Net.on) invite(c); });
   $('create').onclick = () => Net.open(newCode(), true); $('join').onclick = () => Net.open($('code').value, false); $('code').onkeydown = e => { if (e.key === 'Enter') Net.open($('code').value, false); }; $('leave').onclick = () => Net.leave();
-  $('copy').onclick = async () => { const l = Net.link_(), t = l || Net.code.toUpperCase(); try { await navigator.clipboard.writeText(t); $('copied').textContent = l ? 'Link copied. Send it to your friends.' : 'Code copied. Your friends type it in the game.'; } catch { $('copied').textContent = 'Send this to your friends: ' + t; } };
+  $('copy').onclick = async () => { const l = Net.link_(), t = l || Net.code.toUpperCase(); if (Input.touch && l && navigator.share) { try { await navigator.share({ title: 'Iron Harbor', text: 'Join my room in Iron Harbor', url: l }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(t); $('copied').textContent = l ? 'Link copied. Send it to your friends.' : 'Code copied. Your friends type it in the game.'; } catch { $('copied').textContent = 'Send this to your friends: ' + t; } };
 }

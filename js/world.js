@@ -165,7 +165,7 @@ function buildWorld() {
 
 /* ---------- baked sky visibility + one sun bounce in a 3D probe grid ---------- */
 async function bakeGI(step) {
-  const S = 1.5, SY = 1.4, N = 76, NY = 9, ox = -57, oy = -.3, D = new Float32Array(N * N * NY * 4), ok = new Uint8Array(N * N * NY), up = [], dn = [];
+  const phone = coarse(), S = phone ? 2 : 1.5, SY = phone ? 1.8 : 1.4, N = phone ? 57 : 76, NY = phone ? 7 : 9, ox = -57, oy = -.3, D = new Float32Array(N * N * NY * 4), ok = new Uint8Array(N * N * NY), up = [], dn = [];
   for (let i = 0; i < 14; i++) { const y = Math.sqrt((i + .5) / 14), a = i * 2.39996, r = Math.sqrt(1 - y * y); up.push([Math.cos(a) * r, y, Math.sin(a) * r]); } for (let i = 0; i < 10; i++) { const y = -.85 + i * .13, a = i * 2.39996, r = Math.sqrt(1 - y * y); dn.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
   const near = boxes.filter(b => !b.barrel), inside = (x, y, z) => near.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
   for (let k = 0; k < N; k++) {

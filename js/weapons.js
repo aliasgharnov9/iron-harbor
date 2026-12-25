@@ -2,7 +2,7 @@
 const WEAPONS = {
   rifle: { name: 'MK-18 CARBINE', key: 1, mag: 30, reserve: 180, max: 240, rpm: 760, dmg: 34, head: 2.4, spread: .012, adsSpread: .0012, kick: .021, adsKick: .010, reload: 2.1, auto: true, fov: 44, sight: .109, eye: -.155, hip: [.125, -.168, -.36], pellets: 1, range: 120, run: 5.6, snd: 'rifle' },
   shotgun: { name: 'M870 BREACHER', key: 2, mag: 7, reserve: 35, max: 49, rpm: 72, dmg: 17, head: 1.5, spread: .042, adsSpread: .030, kick: .075, adsKick: .055, reload: .52, shell: true, auto: false, fov: 54, sight: .0725, eye: -.16, hip: [.125, -.155, -.36], pellets: 10, range: 45, run: 5.6, snd: 'shotgun' },
-  pistol: { name: 'P226 SIDEARM', key: 3, mag: 15, reserve: 90, max: 120, rpm: 420, dmg: 36, head: 2.6, spread: .014, adsSpread: .0025, kick: .028, adsKick: .018, reload: 1.5, auto: false, fov: 56, sight: .0665, eye: -.36, hip: [.10, -.13, -.42], pellets: 1, range: 70, run: 6.1, snd: 'pistol' },
+  pistol: { name: 'P38 SIDEARM', key: 3, mag: 15, reserve: 90, max: 120, rpm: 420, dmg: 36, head: 2.6, spread: .014, adsSpread: .0025, kick: .028, adsKick: .018, reload: 1.5, auto: false, fov: 56, sight: .0585, eye: -.36, hip: [.10, -.13, -.42], pellets: 1, range: 70, run: 6.1, snd: 'pistol' },
 };
 const GMAT = {}; let bodyMats = {};
 function initGunMats() {
@@ -44,7 +44,7 @@ function rifleParts(simple) {
 let _reticle; function reticleTex() { if (_reticle) return _reticle; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#ff2a12'; x.shadowColor = '#ff2a12'; x.shadowBlur = 10; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 84, 0, 7); x.stroke(); x.beginPath(); x.arc(128, 128, 5.5, 0, 7); x.fill(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; x.beginPath(); x.moveTo(128 + Math.cos(a) * 84, 128 + Math.sin(a) * 84); x.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); x.stroke(); } return _reticle = new THREE.CanvasTexture(c); }
 
 /* ---------- gloved hands ---------- */
-const ARM = [{ c: 0x2c4a6e, r: .85, weave: .6 }, { c: 0x26282f, r: .6, weave: .3 }, { c: 0xe08a2c, r: .5, weave: 0 }];
+const ARM = [{ c: 0x6f7466, r: .9, weave: .6, camo: 1 }, { c: 0x756c56, r: .95, weave: .9 }, { c: 0x453f34, r: .8, weave: .5 }]; // camouflage sleeve, sand glove, darker knuckles
 function hand(c, a, u, R, th0, dir, W, E, opt = {}) { // fingers wrap a cylinder (centre c, axis a, angle 0 at u)
   const A = v3(...a).normalize(), Uv = v3(...u).normalize(), V = v3().crossVectors(A, Uv), s = new SDF(), P = (th, r, y) => v3(...c).addScaledVector(A, y).addScaledVector(Uv, Math.cos(th) * r).addScaledVector(V, Math.sin(th) * r).toArray();
   const F = [[-.031, .0088, 2.5], [-.0105, .0098, 2.75], [.0105, .0102, 2.8], [.032, .0098, 2.7]];
@@ -71,7 +71,7 @@ function nadeModel() { // fragmentation grenade: ribbed body, fuse, safety lever
 }
 const VM = { root: null, guns: {} };
 async function buildWeapons(step) {
-  initGunMats(); VM.root = new THREE.Group(); camera.add(VM.root); const arm = bodyMat([0x4a4a3c, 0x2f3329, 0x6a624d]); const add = (g, geo) => { const m = new THREE.Mesh(geo, arm); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  initGunMats(); VM.root = new THREE.Group(); camera.add(VM.root); const arm = bodyMat([0x6b7164, 0x8f8f7e, 0x4c5348]); const add = (g, geo) => { const m = new THREE.Mesh(geo, arm); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   const mk = n => { const g = new THREE.Group(), o = { g, left: new THREE.Group(), right: new THREE.Group(), mag: new THREE.Group(), bolt: new THREE.Group() }; g.add(o.left, o.right, o.mag, o.bolt); g.visible = false; VM.root.add(g); return VM.guns[n] = o; };
   { // rifle
     const o = mk('rifle'), r = rifleParts(false); finish(r.b, o.g); finish(r.mag, o.mag); finish(r.bolt, o.bolt); o.muzzle = v3(0, .044, -.68); o.eject = v3(.03, .05, -.05);
@@ -101,6 +101,6 @@ async function buildWeapons(step) {
     const n = nadeModel(), g = new THREE.Group(), left = new THREE.Group(); g.add(n.g, left); g.visible = false; VM.root.add(g); VM.nade = { g, left, ...{ body: n.g, lever: n.lever, pin: n.pin } }; VM.nadeModel = n.g.clone(); VM.nadeModel.traverse(o => { o.castShadow = o.isMesh; });
     add(g, hand([0, -.002, 0], [0, .985, -.17], [1, 0, 0], .0300, .50, 1, [.040, -.030, .086], [.14, -.22, .38], { thumb: .042 })); await step(); add(left, hand([-.040, .046, .004], [.25, .30, -.92], [0, 1, 0], .0095, .2, -1, [-.098, .012, .062], [-.24, -.20, .32], { thumb: .030 })); await step();
   }
-  buildArmoury(mk); await step();
+  buildArmoury(mk); realGuns(); await step();
   VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
 }

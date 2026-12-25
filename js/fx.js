@@ -51,7 +51,7 @@ const FX = {
     for (const b of barrels) if (b.red && !b.gone && Math.hypot(b.x - p.x, b.z - p.z) < 4.2) { b.hp = 0; if (!b.fuse) { b.fuse = rand(.12, .35); b.own = own; } }
   },
   update(dt) {
-    let n = 0; const P = this.aP.array, S = this.aS.array, C = this.aC.array, V = this.aV.array, L = this.list; for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.age += dt; if (p.age >= p.life) L.splice(i, 1); }
+    Smoke.update(dt); let n = 0; const P = this.aP.array, S = this.aS.array, C = this.aC.array, V = this.aV.array, L = this.list; for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.age += dt; if (p.age >= p.life) L.splice(i, 1); }
     for (const p of L) {
       const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.gs * dt; p.rot += p.vr * dt; if (p.bounce && p.y < .01 && p.vy < 0) { p.y = .01; p.vy *= -.35; p.vx *= .6; p.vz *= .6; }
       const t = p.age / p.life; P[n * 3] = p.x; P[n * 3 + 1] = p.y; P[n * 3 + 2] = p.z; S[n * 4] = p.s; S[n * 4 + 1] = p.rot; S[n * 4 + 2] = p.tile; S[n * 4 + 3] = p.st; C[n * 4] = p.r; C[n * 4 + 1] = p.gr; C[n * 4 + 2] = p.b; C[n * 4 + 3] = p.a * (p.fin ? smooth(0, p.fin, t) : 1) * Math.pow(1 - t, p.add ? .8 : 1.3); V[n * 4] = p.vx; V[n * 4 + 1] = p.vy; V[n * 4 + 2] = p.vz; V[n * 4 + 3] = p.add; n++;

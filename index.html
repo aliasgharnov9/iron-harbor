@@ -56,6 +56,8 @@ select{background:#0d0f11;border:1px solid #f3efe655;padding:8px 12px;font-size:
 #feed{position:absolute;right:32px;top:112px;text-align:right;font-size:19px;font-weight:600}#feed div{animation:in .18s}#feed b{color:var(--gold);margin-left:10px}@keyframes in{from{opacity:0;transform:translateX(18px)}}
 #hp{position:absolute;left:32px;bottom:30px;width:min(270px,34vw)}#hpn{font-size:40px;font-weight:700;line-height:1}#hp .bar{height:6px;background:#0007;margin-top:6px}#hpfill{height:100%;background:var(--ink);transform-origin:left}#hp.low #hpfill{background:var(--hot)}#hp.low #hpn{color:var(--hot)}
 #ammo{position:absolute;right:32px;bottom:26px;text-align:right}#mag{font-size:68px;font-weight:700;line-height:.9}#mag.low{color:var(--hot)}#res{font-size:30px;font-weight:600;margin-left:8px;color:var(--ink)}
+#grab{position:absolute;left:50%;top:34%;transform:translateX(-50%);padding:12px 24px;background:#0b0c0ee0;font-size:24px;font-weight:700;white-space:nowrap}#sensv{color:var(--gold)}
+[data-state=pause] #grab{display:none}
 #hint{position:absolute;left:0;right:0;top:61%;text-align:center;font-size:20px;font-weight:600}
 #banner{position:absolute;left:0;right:0;top:19%;text-align:center;opacity:0}#banner h2{font-size:clamp(44px,7vw,84px);line-height:1;font-weight:800}#banner p{font-size:22px}#banner.on{animation:bn 3.6s}@keyframes bn{0%{opacity:0;transform:translateY(12px)}8%,75%{opacity:1;transform:none}100%{opacity:0}}
 #touch{position:absolute;inset:0;display:none;pointer-events:auto;touch-action:none;--e:max(16px,env(safe-area-inset-right));--w:max(16px,env(safe-area-inset-left));--d:max(12px,env(safe-area-inset-bottom))}.touch[data-state=play] #touch{display:block}
@@ -86,7 +88,7 @@ select{background:#0d0f11;border:1px solid #f3efe655;padding:8px 12px;font-size:
   <div id="hud">
     <canvas id="radar" aria-hidden="true"></canvas>
     <div id="top"><div id="score">0</div><p>Wave <b id="wave">-</b> &nbsp; Hostiles <b id="left">0</b></p></div>
-    <div id="room"><p>Room <b id="rcode"></b></p><div class="head"><span>Player</span><span>Kills</span><span>Deaths</span></div><div id="board"></div><p id="alone" hidden>Waiting for players. Press Esc to invite.</p></div><div id="feed"></div><div id="cross"><i></i><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dirs"></div><div id="hint"></div>
+    <div id="room"><p>Room <b id="rcode"></b></p><div class="head"><span>Player</span><span>Kills</span><span>Deaths</span></div><div id="board"></div><p id="alone" hidden>Waiting for players. Press Esc to invite.</p></div><div id="feed"></div><div id="cross"><i></i><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dirs"></div><div id="hint"></div><p id="grab" hidden>Click to take control of the view</p>
     <div id="banner"><h2></h2><p></p></div>
     <div id="hp"><div id="hpn">100</div><div class="bar"><div id="hpfill"></div></div></div>
     <div id="ammo"><span id="mag">30</span><span id="res">180</span><p><span id="wname"></span> &nbsp; Grenades <span id="nades">3</span></p></div>
@@ -104,9 +106,9 @@ select{background:#0d0f11;border:1px solid #f3efe655;padding:8px 12px;font-size:
     <h3>No code yet?</h3><button class="go" id="create">Create a room</button><p id="note" role="status"></p></section>
   <section class="sheet" id="settings" aria-label="Settings"><div class="top"><h2>Settings</h2><button class="close">Close</button></div>
     <label class="opt">Graphics<select class="quality" id="q1"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
-    <label class="opt">Look speed<input type="range" id="sens" min=".2" max="3" step=".05"></label><label class="opt">Volume<input type="range" id="vol" min="0" max="1" step=".02"></label>
+    <label class="opt"><span>Look speed <b id="sensv"></b></span><input type="range" id="sens" min=".3" max="12" step=".05"></label><label class="opt">Volume<input type="range" id="vol" min="0" max="1" step=".02"></label>
     <label class="opt mob">Gyroscope<select id="gyro"><option value="always">Always on</option><option value="aim">Only while aiming</option><option value="off">Off</option></select></label><label class="opt mob">Gyroscope speed<input type="range" id="gsens" min=".3" max="4" step=".1"></label><label class="opt mob">Aim assist<input type="checkbox" id="assist"></label><p id="gnote" class="mob" role="status"></p>
-    <h3 class="pc">Controls</h3><p class="keys pc"><span><b>WASD</b>Move</span><span><b>Mouse</b>Look and fire</span><span><b>Right click</b>Aim</span><span><b>Shift</b>Sprint</span><span><b>Space</b>Jump</span><span><b>C</b>Crouch</span><span><b>R</b>Reload</span><span><b>1 2 3</b>Weapons</span><span><b>G</b>Grenade, then hold fire to aim</span><span><b>Esc</b>Pause</span></p>
+    <h3 class="pc">Controls</h3><p class="keys pc"><span><b>WASD</b>Move</span><span><b>Mouse</b>Look and fire</span><span><b>Right click</b>Aim</span><span><b>Shift</b>Walk silently</span><span><b>Space</b>Jump</span><span><b>C</b>Hold to crouch</span><span><b>R</b>Reload</span><span><b>1 2 3</b>Weapons</span><span><b>G</b>Grenade, then hold fire to aim</span><span><b>Esc</b>Pause</span></p>
     <h3 class="mob">Controls</h3><p class="mob">Left thumb moves. Push the stick up past its edge to run, and further to keep running. Drag anywhere on the right to look, even while holding Fire. For a grenade, tap it, hold Fire to see where it lands, and let go to throw.</p></section>
   <div id="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><h2>Turn your phone sideways</h2><p>If the screen stays upright, switch off rotation lock.</p></div><div id="black"></div>
 </div>
@@ -116,7 +118,7 @@ const fail = e => { console.error(e); document.getElementById('ltext').textConte
 try {
   const T = await import('three');
   window.THREE = T; window.RoundedBoxGeometry = (await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js')).RoundedBoxGeometry;
-  for (const f of ['core', 'render', 'world', 'weapons', 'enemy', 'fx', 'link', 'net', 'game', 'touch']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js?v=3'; s.onload = ok; s.onerror = () => no(new Error('missing js/' + f + '.js')); document.head.append(s); });
+  for (const f of ['core', 'render', 'world', 'weapons', 'enemy', 'fx', 'link', 'net', 'game', 'touch']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js?v=4'; s.onload = ok; s.onerror = () => no(new Error('missing js/' + f + '.js')); document.head.append(s); });
   await boot();
 } catch (e) { fail(e); }
 </script>

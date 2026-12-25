@@ -1,8 +1,8 @@
 // First-person weapons. Gun space: barrel points to -Z, origin at the top of the pistol grip.
 const WEAPONS = {
-  rifle: { name: 'MK-18 CARBINE', key: 1, mag: 30, reserve: 180, max: 240, rpm: 760, dmg: 34, head: 2.4, spread: .012, adsSpread: .0012, kick: .021, adsKick: .010, reload: 2.1, auto: true, fov: 44, sight: .109, eye: -.155, hip: [.125, -.168, -.36], pellets: 1, range: 120, snd: 'rifle' },
-  shotgun: { name: 'M870 BREACHER', key: 2, mag: 7, reserve: 35, max: 49, rpm: 72, dmg: 17, head: 1.5, spread: .042, adsSpread: .030, kick: .075, adsKick: .055, reload: .52, shell: true, auto: false, fov: 54, sight: .0725, eye: -.16, hip: [.125, -.155, -.36], pellets: 10, range: 45, snd: 'shotgun' },
-  pistol: { name: 'P226 SIDEARM', key: 3, mag: 15, reserve: 90, max: 120, rpm: 420, dmg: 36, head: 2.6, spread: .014, adsSpread: .0025, kick: .028, adsKick: .018, reload: 1.5, auto: false, fov: 56, sight: .0665, eye: -.36, hip: [.10, -.13, -.42], pellets: 1, range: 70, snd: 'pistol' },
+  rifle: { name: 'MK-18 CARBINE', key: 1, mag: 30, reserve: 180, max: 240, rpm: 760, dmg: 34, head: 2.4, spread: .012, adsSpread: .0012, kick: .021, adsKick: .010, reload: 2.1, auto: true, fov: 44, sight: .109, eye: -.155, hip: [.125, -.168, -.36], pellets: 1, range: 120, run: 5.6, snd: 'rifle' },
+  shotgun: { name: 'M870 BREACHER', key: 2, mag: 7, reserve: 35, max: 49, rpm: 72, dmg: 17, head: 1.5, spread: .042, adsSpread: .030, kick: .075, adsKick: .055, reload: .52, shell: true, auto: false, fov: 54, sight: .0725, eye: -.16, hip: [.125, -.155, -.36], pellets: 10, range: 45, run: 5.6, snd: 'shotgun' },
+  pistol: { name: 'P226 SIDEARM', key: 3, mag: 15, reserve: 90, max: 120, rpm: 420, dmg: 36, head: 2.6, spread: .014, adsSpread: .0025, kick: .028, adsKick: .018, reload: 1.5, auto: false, fov: 56, sight: .0665, eye: -.36, hip: [.10, -.13, -.42], pellets: 1, range: 70, run: 6.1, snd: 'pistol' },
 };
 const GMAT = {}; let bodyMats = {};
 function initGunMats() {

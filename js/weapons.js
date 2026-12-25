@@ -61,6 +61,14 @@ function hand(c, a, u, R, th0, dir, W, E, opt = {}) { // fingers wrap a cylinder
 }
 function bodyMat(cam, gear = 0xffffff) { const m = mat({ kind: 'body', color: 0xffffff, rough: 1, metal: 0 }); m.userData.u = { camoA: { value: new THREE.Color(cam[0]) }, camoB: { value: new THREE.Color(cam[1]) }, camoC: { value: new THREE.Color(cam[2]) }, gear: { value: new THREE.Color(gear) } }; return m; }
 
+function nadeModel() { // fragmentation grenade: ribbed body, fuse, safety lever and pin
+  const b = mkGun(), l = mkGun(), p = mkGun(), G = 0x4b5433, D = 0x343b24; b.poly.add(new THREE.SphereGeometry(.031, 28, 20).scale(1, 1.18, 1), null, G, 7);
+  for (let i = 0; i < 8; i++) for (let k = -2; k < 3; k++) { const a = i / 8 * 6.2832 + .2, y = k * .0125, r = .0318 * Math.sqrt(Math.max(0, 1 - (y / .0366) ** 2)); b.poly.add(rbox(.0175 * r / .0318, .0098, .006, .0018), mtx(Math.sin(a) * r, y, Math.cos(a) * r, 0, a, 0), k === 1 ? 0x8d7a2e : k % 2 ? G : D, 7); }
+  b.steel.add(cylG(.0115, .013, .010, 18), mtx(0, .039, 0), 0x77786f, 6); b.steel.add(cylG(.0085, .0085, .012, 16), mtx(0, .049, 0), 0x8b8c84, 6); b.steel.add(rbox(.013, .007, .02, .002), mtx(0, .056, .003), 0x80817a, 6);
+  l.steel.add(rbox(.011, .0022, .026, .001), mtx(0, .0605, .012), 0x6b6f52, 6); l.steel.add(rbox(.011, .052, .0022, .001), mtx(0, .036, .034, .22), 0x6b6f52, 6);
+  p.steel.add(cylG(.0012, .0012, .022, 8), mtx(-.004, .053, 0, 0, 0, Math.PI / 2), 0xb9bab4, 6); p.steel.add(new THREE.TorusGeometry(.0105, .0013, 8, 24), mtx(-.024, .051, 0, 0, .5, 0), 0xc8c9c2, 6);
+  const g = new THREE.Group(), lever = finish(l, new THREE.Group()), pin = finish(p, new THREE.Group()); finish(b, g); g.add(lever, pin); return { g, lever, pin };
+}
 const VM = { root: null, guns: {} };
 async function buildWeapons(step) {
   initGunMats(); VM.root = new THREE.Group(); camera.add(VM.root); const arm = bodyMat([0x4a4a3c, 0x2f3329, 0x6a624d]); const add = (g, geo) => { const m = new THREE.Mesh(geo, arm); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
@@ -88,6 +96,10 @@ async function buildWeapons(step) {
     b.metal.add(prof([[.036, .022], [-.142, .022], [-.142, .004], [-.05, .001], [-.046, -.010], [.03, -.010], [.046, .012]], .0235, .002), null, 0x25262a, 6); b.poly.add(prof([[-.012, -.006], [.032, -.006], [.044, -.03], [.058, -.098], [.054, -.106], [.006, -.102], [-.004, -.05]], .0285, .006), null, 0x17171a, 7); b.metal.add(prof([[-.008, -.008], [-.012, -.036], [-.052, -.034], [-.056, .002], [-.052, .002], [-.048, -.03], [-.016, -.032], [-.012, -.008]], .011, .001), null, 0x25262a, 6); b.steel.add(prof([[-.030, .0], [-.024, .0], [-.024, -.014], [-.031, -.026], [-.034, -.024], [-.030, -.012]], .007, .001), null, 0x66676b, 6); b.steel.add(prof([[.03, .03], [.044, .036], [.048, .046], [.04, .048], [.034, .04]], .007, .001), null, 0x66676b, 6);
     mg.poly.add(prof([[.0, -.03], [.03, -.03], [.052, -.108], [.05, -.114], [.006, -.110]], .022, .002), null, 0x111112, 7); finish(b, o.g); finish(mg, o.mag);
     add(o.right, hand([0, -.052, .024], [0, .975, -.22], [1, 0, 0], .0200, .50, 1, [.026, -.056, .100], [.13, -.20, .40], { trigger: [-.002, -.018, -.030], tx: .012 })); await step(); add(o.left, hand([-.006, -.058, .010], [0, .975, -.22], [-1, 0, 0], .0300, -.45, -1, [-.050, -.080, .078], [-.19, -.23, .34], { thumb: .055 })); await step();
+  }
+  { // grenade: its own pair of hands
+    const n = nadeModel(), g = new THREE.Group(), left = new THREE.Group(); g.add(n.g, left); g.visible = false; VM.root.add(g); VM.nade = { g, left, ...{ body: n.g, lever: n.lever, pin: n.pin } }; VM.nadeModel = n.g.clone(); VM.nadeModel.traverse(o => { o.castShadow = o.isMesh; });
+    add(g, hand([0, -.002, 0], [0, .985, -.17], [1, 0, 0], .0300, .50, 1, [.040, -.030, .086], [.14, -.22, .38], { thumb: .042 })); await step(); add(left, hand([-.040, .046, .004], [.25, .30, -.92], [0, 1, 0], .0095, .2, -1, [-.098, .012, .062], [-.24, -.20, .32], { thumb: .030 })); await step();
   }
   VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
 }

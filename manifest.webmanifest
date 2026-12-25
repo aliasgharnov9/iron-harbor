@@ -1,0 +1,1 @@
+{"name": "Iron Harbor", "short_name": "Iron Harbor", "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#17191b", "theme_color": "#17191b", "icons": [{"src": "img/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "img/icon-512.png", "sizes": "512x512", "type": "image/png"}]}

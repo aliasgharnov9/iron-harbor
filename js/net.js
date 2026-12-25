@@ -36,7 +36,7 @@ class Fighter extends Enemy { // a soldier with a name, a team and any weapon: o
   spawnAt(p) { this.spawn('rifleman', p); this.root.scale.setScalar(1); for (const k in this.guns) this.guns[k].visible = false; this.arm(this.wpn); this.side(); this.buf.length = 0; this.fire = -9; this.hp = 100; }
   die(dir, f, head) { super.die(dir, f, head); this.sp.visible = false; }
   shotFx(w, d) {
-    if (!this.alive) return; this.recoil = 1; this.fire = 1.6; const g = VM.guns[w] || VM.guns.rifle; this.gun.updateWorldMatrix(true, false); const m = g.muzzle.clone().applyMatrix4(this.gun.matrixWorld); FX.muzzle(m, d, WEAPONS[w].pellets > 1 ? 1.3 : .8, false); Audio3.play(WEAPONS[w].snd, 1.05, rand(.94, 1.06), m, .3);
+    if (!this.alive) return; this.recoil = 1; this.fire = 1.6; const g = VM.guns[w] || VM.guns.rifle; this.gun.updateWorldMatrix(true, false); const m = g.muzzle.clone().applyMatrix4(this.gun.matrixWorld); FX.muzzle(m, d, WEAPONS[w].pellets > 1 ? 1.3 : .8, false); Audio3.shot(WEAPONS[w].snd, m, w);
     const o = v3(this.pos.x, this.pos.y + lerp(1.66, 1.02, this.crouch), this.pos.z); for (let i = 0; i < (WEAPONS[w].pellets > 1 ? 4 : 1); i++) { const q = d.clone(); if (i) q.add(v3(rand(-.03, .03), rand(-.03, .03), rand(-.03, .03))).normalize(); const h = rayWorld(o.x, o.y, o.z, q.x, q.y, q.z, 140), end = h ? h.p : o.clone().addScaledVector(q, 140); FX.tracer(m, end); if (h) FX.impact(h.p, v3(h.nx, h.ny, h.nz), h.mat, h.box); const u = v3().subVectors(camera.position, o), al = u.dot(q); if (!i && al > 2 && al < o.distanceTo(end) && u.addScaledVector(q, -al).length() < 1.6) Audio3.whiz(); }
   }
   remove() { scene.remove(this.root); this.sp.material.map.dispose(); this.sp.material.dispose(); this.used = this.alive = false; }

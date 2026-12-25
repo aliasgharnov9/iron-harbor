@@ -150,7 +150,7 @@ class Enemy {
   }
   shoot(eye, dist) {
     this.recoil = 1; const m = this.muzzle(), mv = clamp(Player.speed / 6), sp = (.018 + .022 * mv + (this.spd > .5 ? .02 : 0) + Math.max(0, .03 - this.seen * .012)) * this.T.acc, d = eye.clone().sub(m).normalize(); d.x += (rand(-1, 1) + rand(-1, 1)) * sp * .7; d.y += (rand(-1, 1) + rand(-1, 1)) * sp * .6; d.z += (rand(-1, 1) + rand(-1, 1)) * sp * .7; d.normalize();
-    FX.muzzle(m, d, .8, false); Audio3.shot('enemy', m); const h = rayWorld(m.x, m.y, m.z, d.x, d.y, d.z, 120), tw = h ? h.t : 120, hh = h && { p: h.p, n: v3(h.nx, h.ny, h.nz), mat: h.mat, box: h.box }; // player as a capsule
+    FX.muzzle(m, d, .8, false); Audio3.shot('enemy', m, SHOTS[this.wpn] ? this.wpn : 'ak'); const h = rayWorld(m.x, m.y, m.z, d.x, d.y, d.z, 120), tw = h ? h.t : 120, hh = h && { p: h.p, n: v3(h.nx, h.ny, h.nz), mat: h.mat, box: h.box }; // player as a capsule
     const o = v3(Player.pos.x, Player.pos.y + .2, Player.pos.z), tca = (o.x - m.x) * d.x + (o.z - m.z) * d.z, hl = Math.hypot(d.x, d.z), T = tca / (hl * hl), cx = m.x + d.x * T - o.x, cz = m.z + d.z * T - o.z, y = m.y + d.y * T; if (T > 0 && T < tw && Math.hypot(cx, cz) < .30 && y > Player.pos.y && y < Player.pos.y + Player.eye + .15) { FX.tracer(m, m.clone().addScaledVector(d, T)); Player.hurt(this.T.dmg * rand(.8, 1.2), this.pos); return; }
     const e = m.clone().addScaledVector(d, tw); FX.tracer(m, e); if (hh) FX.impact(hh.p, hh.n, hh.mat, hh.box); if (T > 0 && T < tw && Math.hypot(cx, cz) < 1.6) Audio3.whiz(cx, cz);
   }

@@ -20,3 +20,11 @@ for who, L in {'Military_Male_03': [(66, 240, 112, 304), (390, 246, 436, 304)], 
         for x0, y0, x1, y1 in L:
             b = [int(v * k) for v in (x0, y0, x1, y1)]; w, h = b[2] - b[0], b[3] - b[1]; sx, sy = int(14 * k), int(24 * k); m = Image.new('L', (w, h), 0); e = int(5 * k); ImageDraw.Draw(m).rectangle((e, e, w - e, h - e), fill=255); im.paste(src.crop((sx, sy, sx + w, sy + h)), b[:2], m.filter(ImageFilter.GaussianBlur(3 * k)))
         im.save(f, compress_level=1)
+
+# real wood and worn steel for the other guns, cut from the scanned rifle and pistol
+import numpy as np
+o = os.path.join(sys.argv[1], 'obj') if 'os' in globals() else sys.argv[1] + '/obj'
+W = Image.open(o + '/bolt_action_rifle_7_62/textures/bolt_action_rifle_7_62_diff_1k.jpg').convert('RGB').crop((14, 328, 786, 420)).resize((1024, 128), Image.LANCZOS); W.save('war/gwood.webp', quality=88)
+P = o + '/service_pistol/textures/service_pistol_'; box = (612, 770, 840, 846)
+m = np.asarray(Image.open(P + 'diff_1k.jpg').convert('L').crop(box).resize((768, 256), Image.LANCZOS), float); r = np.asarray(Image.open(P + 'arm_1k.jpg').convert('RGB').crop(box).resize((768, 256), Image.LANCZOS), float)[..., 1]
+f = lambda a, s: np.clip(128 + (a - a.mean()) * s, 0, 255).astype('uint8'); Image.fromarray(np.dstack([f(m, 2.2), f(r, 1.6), f(m, 1)])).save('war/gsteel.webp', quality=90)

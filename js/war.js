@@ -2,6 +2,7 @@
 const PROP = {}, PIC = {}, SURFACES = { plaster: 1, brick: 1, tile: 1, paving: 1, cobble: 1, debris: 1, tin: 1, burn: 0 };
 async function loadWar() { // everything at once: most of the time is waiting for the files
   const jobs = [], own = f => jobs.push(f()); own(async () => { PIC.sky = await picture('war/sky.webp', false, false, false); });
+  for (const [n, u] of [['gwood', 'tWood'], ['gsteel', 'tSteel']]) own(async () => { const t = await picture(`war/${n}.webp`, n === 'gwood', true); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; U[u].value = t; });
   for (const n in SURFACES) own(async () => { const [map, normalMap, orm] = await Promise.all([picture(`war/${n}.webp`, true, true), ...(SURFACES[n] ? [picture(`war/${n}_n.webp`, false, true), picture(`war/${n}_a.webp`, false, true)] : [])]); TEX[n] = { map, normalMap, orm }; });
   own(async () => {
     const b = await new Response((await get('war/props.bin' + V)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), h = new Uint32Array(b, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h))), o = 4 + h, looks = {};
@@ -61,9 +62,9 @@ const Smoke = { // columns of smoke over the town and small fires on the wrecks
   t: 0,
   update(dt) {
     const L = MAP?.fires; if (!L || dt > .2) return; const ph = coarse() ? .45 : 1;
-    for (const f of L) { const d = Math.hypot(f.x - camera.position.x, f.z - camera.position.z); f.s = (f.s || 0) + dt * (f.big ? 1.5 : 2.6) * ph; f.f = (f.f || 0) + dt * (d < 45 && !f.big ? 30 * ph : 0);
+    for (const f of L) { const d = Math.hypot(f.x - camera.position.x, f.z - camera.position.z); f.s = (f.s || 0) + dt * (f.big ? 1.5 : 2.6) * ph; f.f = (f.f || 0) + dt * (d < 45 && !f.big ? 44 * ph : 0);
       while (f.s > 1) { f.s--; const b = f.big, g = b ? rand(.045, .10) : rand(.07, .13); FX.add({ x: f.x + rand(-.4, .4) * (b ? 4 : 1), y: f.y + (b ? 0 : .5), z: f.z + rand(-.4, .4) * (b ? 4 : 1), vx: rand(.35, .8) * (b ? 2.2 : 1), vy: b ? rand(3.2, 4.6) : rand(1.1, 1.7), vz: rand(-.2, .3), s: b ? 3.2 : .3, gs: b ? 1.5 : .45, r: g, gr: g * .97, b: g * .93, a: b ? .8 : .42, life: b ? rand(11, 14) : rand(3.4, 5), vr: rand(-.12, .12), fin: .1 }); }
-      while (f.f > 1) { f.f--; FX.add({ x: f.x + rand(-.45, .45) * f.k, y: f.y + rand(-.05, .15), z: f.z + rand(-.45, .45) * f.k, vy: rand(.8, 1.9), vx: rand(-.1, .25), s: rand(.16, .36) * f.k, gs: -.16, tile: 0, r: 7, gr: 2.6, b: .5, add: .9, a: .8, life: rand(.3, .75), vr: rand(-2, 2) }); if (Math.random() < .05) FX.add({ x: f.x, y: f.y + .4, z: f.z, vx: rand(-.4, .8), vy: rand(1, 2.4), vz: rand(-.5, .5), g: -.2, s: .012, r: 12, gr: 4, b: .8, add: 1, life: rand(1, 2.2) }); } }
+      while (f.f > 1) { f.f--; FX.add({ x: f.x + rand(-.45, .45) * f.k, y: f.y + rand(-.05, .15), z: f.z + rand(-.45, .45) * f.k, vy: rand(1.1, 2.6), vx: rand(-.15, .4), vz: rand(-.2, .2), s: rand(.10, .24) * f.k, gs: -.10, st: rand(1.5, 2.4), tile: 0, r: 7, gr: 2.7, b: .6, add: .92, a: .95, life: rand(.25, .7) }); if (Math.random() < .05) FX.add({ x: f.x, y: f.y + .4, z: f.z, vx: rand(-.4, .8), vy: rand(1, 2.4), vz: rand(-.5, .5), g: -.2, s: .012, r: 12, gr: 4, b: .8, add: 1, life: rand(1, 2.2) }); } }
   }
 };
 

@@ -44,9 +44,9 @@ const RADJ = { top: .11, neck: .1, shL: .1, shR: .1, spine: .13, pelvis: .13, hi
 
 // A bright line around every enemy, about three pixels wide at any distance. Walls still hide it.
 const Hull = {
-  mat: null, colors: { red: [3, .12, .10], yellow: [2.6, 2.1, .05], purple: [1.9, .15, 3] },
-  init() { const m = this.mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz-=normalize(transformedNormal)*clamp(-mvPosition.z*.0032/projectionMatrix[1][1],.002,.05); gl_Position=projectionMatrix*mvPosition; vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.35,0.)); gl_Position.z=bk.z/bk.w*gl_Position.w;'); }; this.set(store.get('line', 'red')); },
-  set(k) { if (!this.colors[k]) k = 'red'; this.name = k; this.mat.color.setRGB(...this.colors[k]); }
+  mat: null, colors: { red: [2.1, .10, .08], yellow: [2.6, 2.1, .05], purple: [1.9, .15, 3], off: [0, 0, 0] },
+  init() { const m = this.mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz-=normalize(transformedNormal)*clamp(-mvPosition.z*.0027/projectionMatrix[1][1],.002,.05); gl_Position=projectionMatrix*mvPosition; vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.35,0.)); gl_Position.z=bk.z/bk.w*gl_Position.w;'); }; this.set(store.get('line', 'red')); },
+  set(k) { if (!this.colors[k]) k = 'red'; this.name = k; this.mat.color.setRGB(...this.colors[k]); this.mat.visible = k !== 'off'; }
 };
 class Enemy {
   constructor(heavy) {
@@ -67,19 +67,19 @@ class Enemy {
   /* ---- animation: produce joint positions, then orient flat bones from them ---- */
   pose(dt) {
     const j = this.j, c = this.crouch, s = this.spd, run = clamp(s / 5), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), lx = this.vx * cy - this.vz * sy, lz = this.vx * sy + this.vz * cy, l = Math.hypot(lx, lz) || 1, mx = lx / l, mz = lz / l, mv = clamp(s / 1.2);
-    this.ph += dt * (s > .1 ? 3.2 + s * 1.45 : 0); const ph = this.ph, A = Math.min(.12 + s * .085, .46) * mv, t = Game.time, br = Math.sin(t * 1.7 + this.ph) * .004, aim = this.aim, bob = Math.abs(Math.sin(ph)) * .035 * mv, hurt = this.hurt;
-    const py = .912 - .38 * c - .045 * run - .02 + bob; j.pelvis.set(Math.sin(ph) * .015 * mv, py, -.03 * c); const lean = .07 + run * .20 * (mz > .3 ? 1 : .3) + c * .10 - hurt * .30, tw = -.42 * aim - .1, up = v3(Math.sin(ph) * .02 * mv, Math.cos(lean), Math.sin(lean));
+    const D = .60 - .19 * run, rate = s > .1 ? Math.max(4.8 + s * 1.05, s * D * 6.283 / 1.10) : 0; this.ph += dt * rate; const ph = this.ph, A = rate ? Math.min(.56, s * D * 3.1416 / rate) * mv : 0, V = this.lv ||= v3(), ax = this.la ||= v3(); /* D = part of a step the foot is planted; the step is as long as the ground covered, so feet do not slide */ if (dt > 0) { ax.x = damp(ax.x, clamp((this.vx - V.x) / dt, -14, 14), 6, dt); ax.z = damp(ax.z, clamp((this.vz - V.z) / dt, -14, 14), 6, dt); } V.set(this.vx, 0, this.vz); const alx = (ax.x * cy - ax.z * sy) * .014, alz = (ax.x * sy + ax.z * cy) * .014, hipY = clamp(mz >= -.2 ? mx : -mx, -1, 1) * .55 * mv + Math.sin(ph) * .14 * mv, t = Game.time, br = Math.sin(t * 1.7 + this.ph) * .004, aim = this.aim, bob = (.5 - .5 * Math.cos(2 * ph - 6.283 * D)) * (.022 + .030 * run) * mv, hurt = this.hurt;
+    const py = .912 - .38 * c - .045 * run - .02 + bob; j.pelvis.set(-Math.sin(ph) * .022 * mv * (1 - run * .5) + Math.sin(t * .6 + (this.seed ??= rand(0, 6.28))) * .012 * (1 - mv), py, -.03 * c); const lean = .07 + run * .20 * (mz > .3 ? 1 : .3) + c * .10 - hurt * .10, F = this.fl ||= v3(), tw = -.42 * aim - .1 + F.x * .5 - Math.sin(ph) * .10 * mv, up = v3(-Math.sin(ph) * .018 * mv + F.x * .55 + alx + mx * .06 * run, Math.cos(lean), Math.sin(lean) + F.z * .6 + alz); up.normalize(); F.multiplyScalar(Math.exp(-7 * dt));
     j.spine.copy(j.pelvis).addScaledVector(up, .165); j.neck.copy(j.spine).addScaledVector(up, .40 + br); const X = v3(Math.cos(tw), 0, -Math.sin(tw)); X.addScaledVector(up, -X.dot(up)).normalize(); const Z = v3().crossVectors(X, up);
     for (const L of [1, -1]) {
-      const k = L > 0 ? 'L' : 'R', hp = v3(L * .088, -.04, 0), f = ph + (L > 0 ? 0 : Math.PI); j['hi' + k].copy(j.pelvis).add(hp); j['sh' + k].copy(j.neck).addScaledVector(X, L * .200).addScaledVector(up, -.072);
-      const st = L > 0 ? .17 + .16 * c : -.17 - .20 * c, swing = Math.cos(f) * A, lift = Math.max(0, -Math.sin(f)) * (.07 + .16 * run) * mv, an = j['an' + k].set(L * (.13 + .03 * c) + mx * swing, .10 + lift + (L < 0 ? .06 * c * (1 - mv) : 0), st * (1 - mv) + mz * swing);
-      ik(j['hi' + k], an, LEN.th, LEN.sh, v3(L * .22, .1, 1), j['kn' + k]); const tp = lift * 2.4 + (L < 0 ? .5 * c * (1 - mv) : 0); j['to' + k].set(an.x + L * .03, an.y - .065 - Math.sin(tp) * .12, an.z + Math.cos(tp) * .17);
+      const k = L > 0 ? 'L' : 'R', hp = v3(L * .088 * Math.cos(hipY), -.04 + L * Math.sin(ph) * .012 * mv, -L * .088 * Math.sin(hipY)), f = ph + (L > 0 ? 0 : Math.PI); j['hi' + k].copy(j.pelvis).add(hp); j['sh' + k].copy(j.neck).addScaledVector(X, L * .200).addScaledVector(up, -.072);
+      const st = L > 0 ? .17 + .16 * c : -.17 - .20 * c, u = ((f / 6.283) % 1 + 1) % 1, on = u < D, w = on ? u / D : (u - D) / (1 - D), sw = w * w * (3 - 2 * w), swing = on ? A * (1 - 2 * w) : A * (2 * sw - 1), roll = (on ? smooth(.62, 1, w) * .5 : (1 - smooth(0, .5, w)) * .5) * mv, lift = (on ? roll * .10 : Math.sin(w * 3.1416) * (.07 + .22 * run) * (1.25 - .5 * w) + roll * .10) * mv, an = j['an' + k].set(L * (.13 + .03 * c) + mx * swing, .10 + lift + (L < 0 ? .06 * c * (1 - mv) : 0), st * (1 - mv) + mz * swing);
+      ik(j['hi' + k], an, LEN.th, LEN.sh, v3(L * .22 + Math.sin(hipY), .1, Math.cos(hipY)), j['kn' + k]); const tp = roll * 1.7 + (on ? 0 : Math.sin(w * 3.1416) * .75 * run - smooth(.7, 1, w) * .22) * mv + (L < 0 ? .5 * c * (1 - mv) : 0); j['to' + k].set(an.x + L * .03 + Math.sin(hipY) * .15 * Math.cos(tp), an.y - .065 - Math.sin(tp) * .12, an.z + Math.cos(tp) * Math.cos(hipY) * .17);
     }
     // weapon: shouldered when aiming, carried low otherwise
-    const pit = this.pitch * aim - .55 * (1 - aim) + this.recoil * .05, yw = lerp(-.75, 0, aim) * -1, G = this.gun; G.position.copy(j.neck).addScaledVector(v3(lerp(-.02, -.115, aim), 0, 0), 1); G.position.y += lerp(-.33, -.085, aim) + Math.sin(ph * 2) * .012 * mv; G.position.z += lerp(.20, .285, aim) - this.recoil * .035; if (hurt > 0) G.position.y -= hurt * .1;
+    const pit = this.pitch * aim - .55 * (1 - aim) + this.recoil * .05, yw = lerp(-.75, 0, aim) * -1, G = this.gun; G.position.copy(j.neck).addScaledVector(v3(lerp(-.02, -.115, aim), 0, 0), 1); G.position.y += lerp(-.33, -.085, aim) + Math.sin(ph * 2 - 1) * (.007 + .010 * run) * mv + br * 1.4; G.position.x += Math.sin(ph - .6) * .012 * mv; G.position.z += lerp(.20, .285, aim) - this.recoil * .035; if (hurt > 0) G.position.y -= hurt * .1;
     G.rotation.set(pit, Math.PI + yw, lerp(.35, 0, aim), 'YXZ'); G.updateMatrix(); const at = (x, y, z) => v3(x, y, z).applyMatrix4(G.matrix);
     j.wrR.copy(at(.015, -.072, .085)); j.wrL.copy(at(...(this.hold || [-.036, -.024, -.18]))); ik(j.shR, j.wrR, LEN.ua, LEN.fa, v3(-.75, -1, -.2), j.elR); ik(j.shL, j.wrL, LEN.ua, LEN.fa, v3(.55, -1, 0), j.elL); j.tiR.copy(j.wrR).add(at(0, -.05, .0).sub(at(.015, -.072, .085)).setLength(.1)); j.tiL.copy(j.wrL).add(at(.0, .035, -.32).sub(at(-.02, -.012, -.23)).setLength(.1));
-    j.top.copy(j.neck).add(v3(-.03 * aim, .28 * Math.cos(.05 + .1 * aim), .02 + .04 * aim)); this.grip = G.quaternion; this.orient(X, up, v3(1, 0, 0), aim);
+    j.top.copy(j.neck).add(v3(-.03 * aim, .28 * Math.cos(.05 + .1 * aim), .02 + .04 * aim)); this.grip = G.quaternion; this.orient(X, up, v3(Math.cos(hipY), 0, -Math.sin(hipY)), aim);
   }
   orient(X, up, face, aim = 0) {
     const j = this.j, qC = basisQ(X, up, new THREE.Quaternion()), qP = basisQ(v3().subVectors(j.hiL, j.hiR), up, new THREE.Quaternion()), qH = face ? new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.pitch * .8 * aim + .04, 0, -.10 * aim)) : null, Q = [];
@@ -96,13 +96,13 @@ class Enemy {
 
   /* ---- ragdoll ---- */
   die(dir, force, head) {
-    this.alive = false; this.hull.visible = false; this.dead = 0; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
+    this.alive = false; this.hull.visible = false; this.dead = 0; if (force < 9) force *= .5; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
     const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * 1.2 + rand(-.5, .5), 1.6, dir.z * 1.2 + rand(-.5, .5)); r.gw = rand(-3, 3); r.acc = 0; this.ragStep(.016);
   }
   ragStep(dt) {
     const r = this.rag; r.acc = Math.min(r.acc + dt, .05); let mvd = 0;
     while (r.acc >= 1 / 60) {
-      r.acc -= 1 / 60; if (r.still > 40) break; mvd = 0;
+      r.acc -= 1 / 60; if (r.still > 40) break; mvd = 0; r.n = (r.n || 0) + 1; const limp = r.n < 26 ? .10 * (1 - r.n / 26) : 0; if (limp) for (const [a, b] of [['neck', 'pelvis'], ['hiL', 'anL'], ['hiR', 'anR']]) { const A = r.p[a], C = r.p[b], mx = (A.x - C.x) * limp, mz = (A.z - C.z) * limp; r.o[a].y -= .0045 * limp * 10; A.x -= mx * .5; A.z -= mz * .5; } // the legs give way first
       for (const k of J) { const p = r.p[k], o = r.o[k], vx = (p.x - o.x) * .985, vy = (p.y - o.y) * .985, vz = (p.z - o.z) * .985; o.copy(p); p.x += vx; p.y += vy - 9.8 / 3600; p.z += vz; mvd = Math.max(mvd, Math.abs(vx) + Math.abs(vy) + Math.abs(vz)); }
       for (let it = 0; it < 9; it++) {
         for (const [a, b, d0, mn] of STICKS) { const A = r.p[a], C = r.p[b], dx = C.x - A.x, dy = C.y - A.y, dz = C.z - A.z, L = Math.hypot(dx, dy, dz) || 1e-5, d = d0 * r.s; if (mn && L > d) continue; const f = (L - d) / L * .5; A.x += dx * f; A.y += dy * f; A.z += dz * f; C.x -= dx * f; C.y -= dy * f; C.z -= dz * f; }
@@ -118,8 +118,9 @@ class Enemy {
     let best = null; const t1 = v3(), w = this.w, cap = (a, b, r, part) => { const u = v3().subVectors(b, a), v = v3().subVectors(o, a), A = u.dot(u), B = u.dot(d), D = u.dot(v), E = d.dot(v), den = A - B * B; let sc = den < 1e-6 ? 0 : clamp((D - B * E) / den), t = B * sc - E; if (t < 0) return; t1.copy(o).addScaledVector(d, t); sc = clamp(v3().subVectors(t1, a).dot(u) / A); const q = v3().copy(a).addScaledVector(u, sc); t = v3().subVectors(q, o).dot(d); if (t < 0) return; t1.copy(o).addScaledVector(d, t); const ds = t1.distanceTo(q); if (ds < r) { const T = t - Math.sqrt(r * r - ds * ds) * .8; if (T < max && (!best || T < best.t)) best = { t: T, part, e: this }; } };
     if (v3().subVectors(this.pos, o).cross(d).length() > 2.6) return null; const h = w.neck.clone().lerp(w.top, .3), k = this.root.scale.x; cap(h, w.top.clone().lerp(w.neck, .15), .125 * k, 'head'); cap(w.pelvis, w.neck.clone().lerp(w.spine, .12), .20 * k, 'torso'); for (const s of 'LR') { cap(w['hi' + s], w['kn' + s], .095, 'leg'); cap(w['kn' + s], w['an' + s], .075, 'leg'); cap(w['sh' + s], w['el' + s], .065, 'arm'); cap(w['el' + s], w['wr' + s], .055, 'arm'); } return best;
   }
+  flinch(d, n) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = Math.min(.5, n * .009); (this.fl ||= v3()).x += (d.x * c - d.z * s) * k; this.fl.z += (d.x * s + d.z * c) * k; this.fl.clampLength(0, .6); }
   damage(n, dir, part, force = 4) {
-    if (!this.alive) return false; this.hp -= n; this.hurt = Math.min(1, this.hurt + n / 90); this.lastSeen = 0; if (this.hp <= 0) { this.die(dir, force, part === 'head'); Game.onKill(this, part); return true; } if (!this.heavy && n > 30 && Math.random() < .4) { this.stag = .28; this.burst = 0; } if (this.state === 'shoot' && Math.random() < .35) this.t = 0; return false;
+    if (!this.alive) return false; this.flinch(dir, n); this.hp -= n; this.hurt = Math.min(1, this.hurt + n / 90); this.lastSeen = 0; if (this.hp <= 0) { this.die(dir, force, part === 'head'); Game.onKill(this, part); return true; } if (!this.heavy && n > 30 && Math.random() < .4) { this.stag = .28; this.burst = 0; } if (this.state === 'shoot' && Math.random() < .35) this.t = 0; return false;
   }
 
   /* ---- AI ---- */

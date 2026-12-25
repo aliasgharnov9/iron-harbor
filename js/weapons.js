@@ -44,7 +44,7 @@ function rifleParts(simple) {
 let _reticle; function reticleTex() { if (_reticle) return _reticle; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#ff2a12'; x.shadowColor = '#ff2a12'; x.shadowBlur = 10; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 84, 0, 7); x.stroke(); x.beginPath(); x.arc(128, 128, 5.5, 0, 7); x.fill(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; x.beginPath(); x.moveTo(128 + Math.cos(a) * 84, 128 + Math.sin(a) * 84); x.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); x.stroke(); } return _reticle = new THREE.CanvasTexture(c); }
 
 /* ---------- gloved hands ---------- */
-const ARM = [{ c: 0x3a3b36, r: .95, camo: 1 }, { c: 0x3c3a35, r: .82 }, { c: 0x232323, r: .6, weave: .3 }];
+const ARM = [{ c: 0x2c4a6e, r: .85, weave: .6 }, { c: 0x26282f, r: .6, weave: .3 }, { c: 0xe08a2c, r: .5, weave: 0 }];
 function hand(c, a, u, R, th0, dir, W, E, opt = {}) { // fingers wrap a cylinder (centre c, axis a, angle 0 at u)
   const A = v3(...a).normalize(), Uv = v3(...u).normalize(), V = v3().crossVectors(A, Uv), s = new SDF(), P = (th, r, y) => v3(...c).addScaledVector(A, y).addScaledVector(Uv, Math.cos(th) * r).addScaledVector(V, Math.sin(th) * r).toArray();
   const F = [[-.031, .0088, 2.5], [-.0105, .0098, 2.75], [.0105, .0102, 2.8], [.032, .0098, 2.7]];

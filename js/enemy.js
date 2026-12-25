@@ -7,46 +7,54 @@ const BONES = [['pelvis', 'spine'], ['spine', 'neck'], ['neck', 'top'], ['shL', 
 const BRAD = [.13, .15, .1, .055, .045, .035, .055, .045, .035, .08, .06, .045, .08, .06, .045], BV = {}; for (const k in BIND) BV[k] = v3(...BIND[k]);
 const dlen = (a, b) => BV[a].distanceTo(BV[b]), LEN = { ua: dlen('shL', 'elL'), fa: dlen('elL', 'wrL'), th: dlen('hiL', 'knL'), sh: dlen('knL', 'anL') };
 
-const SKIN = [{ c: 0x4a4d3c, r: .95, camo: 1 }, { c: 0x4c4d42, r: .9 }, { c: 0x2a2a2c, r: .72, weave: .5 }, { c: 0x55584a, r: .62, weave: .25 }, { c: 0x34332f, r: .95 }, { c: 0x3a1a06, r: .06, weave: 0 }, { c: 0x5d5d4e, r: .85 }];
-function soldierGeometry(heavy) {
-  const s = new SDF(), b = BIND; // helmet first so it can be carved
-  s.ell([0, 1.688, -.006], [.122, .108, .142], 3, .001, 2); s.cut([0, 1.56, .10], [.2, .105, .095], .01); s.cut([0, 1.50, 0], [.2, .10, .2], .01); s.ell([0, 1.655, .0], [.088, .10, .10], 4, .001, 2);
-  s.box([0, 1.735, .128], [.022, .022, .012], .004, 2, .003, 2); for (const q of [1, -1]) { s.box([q * .118, 1.695, -.01], [.008, .012, .05], .004, 2, .003, 2); s.box([q * .105, 1.628, .0], [.022, .040, .030], .014, 2, .004, 2); }
-  s.ell([0, 1.61, .035], [.074, .085, .078], 4, .02, 2); s.box([0, 1.658, .094], [.076, .034, .022], .018, 2, .004, 2); s.box([0, 1.658, .106], [.066, .025, .020], .018, 5, .001, 2);
-  s.box([0, 1.578, .100], [.038, .034, .028], .016, 1, .012, 2); for (const q of [1, -1]) s.cap([q * .040, 1.568, .095], [q * .070, 1.560, .115], .025, .025, 2, .004, 2);
-  s.cap([0, 1.42, -.01], [0, 1.56, .0], .062, .06, 4, .02); s.ell([0, 1.475, .0], [.105, .042, .095], 0, .02);
-  s.ell([0, 1.28, -.002], [.172, .23, .112], 0, .03); s.ell([0, 1.08, 0], [.148, .14, .108], 0, .05); s.ell([0, .97, -.005], [.158, .11, .118], 0, .05); s.cap(b.shL, b.shR, .066, .066, 0, .05);
-  for (const L of [1, -1]) {
-    const k = L > 0 ? 'L' : 'R', p = n => b[n + k], m = (x, y, z) => [L * x, y, z];
-    s.cap(p('hi'), p('kn'), .088, .066, 0, .04); s.cap(p('kn'), m(.115, .2, -.012), .068, .066, 0, .02); s.ell(m(.115, .215, -.012), [.075, .055, .076], 0, .03);
-    s.cap(m(.117, .22, -.018), m(.12, .09, -.02), .052, .050, 2, .006); s.cap(m(.118, .055, -.055), m(.134, .045, .130), .043, .040, 2, .02); s.box(m(.127, .014, .035), [.047, .014, .140], .012, 2, .003); s.cap(m(.12, .09, -.01), m(.13, .06, .09), .046, .038, 2, .02);
-    s.box(m(.112, .515, .072), [.05, .068, .020], .018, 1, .006, L > 0 ? 10 : 13); s.box(m(.112, .515, .088), [.034, .046, .010], .009, 2, .004, L > 0 ? 10 : 13); s.box(m(.11, .515, .0), [.074, .014, .072], .02, 1, .004);
-    s.cap(p('sh'), p('el'), .064, .054, 0, .03); s.cap(p('el'), p('wr'), .055, .042, 0, .02); s.box(m(.392, 1.212, -.052), [.035, .045, .016], .014, 1, .006, L > 0 ? 4 : 7, [0, 0, L * .75]);
-    s.cap(p('wr'), p('ti'), .036, .034, 2, .008); s.ell(m(.628, .985, .01), [.040, .045, .046], 2, .015); s.cap(m(.59, 1.03, .03), m(.625, 1.0, .055), .014, .012, 2, .01);
-    s.box(m(.118, 1.40, .01), [.030, .075, .112], .02, 1, .01, 1); // straps
-  }
-  s.box([0, 1.02, 0], [.166, .024, .124], .022, 1, .006, 0); s.box([.175, .99, .02], [.030, .065, .050], .010, 1, .004, 0); s.box([.12, .985, -.12], [.055, .06, .030], .010, 1, .004, 0); s.box([-.06, .99, -.125], [.05, .055, .028], .010, 1, .004, 0);
-  s.box([-.195, .80, .01], [.026, .085, .045], .010, 2, .004, 12); s.box([-.185, .80, .01], [.012, .012, .085], .006, 1, .003, 12); // holster
-  s.box([0, 1.265, .100], [.138, .160, .024], .016, 1, .006, 1); s.box([0, 1.265, -.108], [.140, .165, .024], .016, 1, .006, 1); s.box([0, 1.20, 0], [.178, .070, .112], .03, 1, .008, 1);
-  for (const x of [-.088, 0, .088]) { s.box([x, 1.165, .143], [.036, .062, .020], .008, 1, .003, 1); s.box([x, 1.215, .150], [.037, .020, .018], .006, 6, .002, 1); }
-  s.box([.085, 1.335, .135], [.030, .048, .018], .007, 2, .003, 1); s.cap([.105, 1.38, .135], [.125, 1.60, .115], .005, .004, 2, .002, 1); s.box([-.06, 1.355, .130], [.045, .022, .008], .004, 6, .002, 1);
-  s.box([0, 1.31, -.175], [.118, .135, .050], .03, 1, .006, 1); s.box([0, 1.255, -.232], [.082, .07, .016], .014, 1, .004, 1); s.cap([-.10, 1.45, -.19], [.10, 1.45, -.19], .034, .034, 0, .004, 1);
-  if (heavy) { for (const q of [1, -1]) { const B1 = q > 0 ? 3 : 6; s.box([q * .245, 1.405, -.01], [.055, .078, .078], .025, 3, .004, B1, [0, 0, q * .5]); s.box([q * .115, .74, .078], [.066, .115, .016], .015, 3, .004, q > 0 ? 9 : 12); s.box([q * .118, .33, .062], [.052, .115, .016], .015, 3, .004, q > 0 ? 10 : 13); } s.box([0, 1.275, .15], [.125, .135, .026], .022, 3, .004, 1); s.box([0, 1.50, .085], [.095, .045, .02], .018, 3, .004, 1); s.box([0, .93, .115], [.07, .085, .014], .013, 3, .004, 0); }
-  s.fold = .011; s.foldScale = 15;
-  const g = s.mesh([-.76, -.02, -.32], [.76, 1.86, .26], .0125, SKIN), P = g.attributes.position, n = P.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), fx = g.userData.bone, q = v3(), ab = v3(), ap = v3();
-  for (let i = 0; i < n; i++) {
-    if (fx[i] >= 0) { si[i * 4] = fx[i]; sw[i * 4] = 1; continue; } q.fromBufferAttribute(P, i);
-    const d = BONES.map(([a, c], j) => { ab.copy(BV[c]).sub(BV[a]); ap.copy(q).sub(BV[a]); const t = clamp(ap.dot(ab) / ab.lengthSq()); return [ap.addScaledVector(ab, -t).length() / BRAD[j], j]; }).sort((a, c) => a[0] - c[0]).slice(0, 4), m = d[0][0]; let W = 0; const w = d.map(x => { const e = Math.exp(-(x[0] - m) / .20); W += e; return e; });
-    for (let k = 0; k < 4; k++) { si[i * 4 + k] = d[k][1]; sw[i * 4 + k] = w[k] / W; }
-  }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return g;
+/* ---------- the characters: sculpted by tools/agents.js, painted here ---------- */
+const AGENTS = {}, AKEYS = ['vesper', 'koda', 'nyx'];
+async function agentGeo(A) { // unpack the two detail levels (written by tools/agents.js)
+  const bin = atob(A.data), z = new Uint8Array(bin.length); for (let i = 0; i < z.length; i++) z[i] = bin.charCodeAt(i); const u8 = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); let o = 0;
+  return A.lod.map(([n, k]) => {
+    const g = new THREE.BufferGeometry(), f = new Float32Array(n * 3); for (let c = 0; c < 3; c++, o += n * 2) for (let i = 0, l = 0; i < n; i++) { const q = u8[o + i] | u8[o + n + i] << 8; l += q >> 1 ^ -(q & 1); f[i * 3 + c] = l / 16000; } g.setAttribute('position', new THREE.BufferAttribute(f, 3));
+    for (const [name, T, norm] of [['normal', Int8Array, true], ['aCol', Uint8Array, true], ['aMat', Uint8Array, true], ['skinIndex', Uint8Array, false], ['skinWeight', Uint8Array, true]]) { const a = new T(n * 4); for (let c = 0; c < 4; c++, o += n) for (let i = 0, l = 0; i < n; i++) a[i * 4 + c] = l = l + u8[o + i] & 255; g.setAttribute(name, new THREE.BufferAttribute(a, 4, norm)); }
+    const ix = new Uint16Array(k); for (let i = 0, top = 0; i < k; i++) { const q = u8[o + i] | u8[o + k + i] << 8; ix[i] = top - q; if (!q) top++; } o += k * 2; g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(v3(0, .9, 0), 1.3); return g;
+  });
 }
-const ETYPES = {
-  rifleman: { hp: 100, speed: 3.6, burst: [3, 6], rate: .115, dmg: 7, acc: 1, range: [9, 26], score: 100, cam: [0xd0402c, 0x8a2218, 0xf07a52], gear: 0xffffff },
-  rusher: { hp: 85, speed: 5.4, burst: [4, 8], rate: .085, dmg: 5, acc: 1.5, range: [4, 12], score: 120, cam: [0xe89a1c, 0xa85e10, 0xffd060], gear: 0xb0b4c0 },
-  heavy: { hp: 340, speed: 2.3, burst: [10, 18], rate: .095, dmg: 7, acc: 1.35, range: [7, 20], score: 300, cam: [0x8a3fb0, 0x54206e, 0xc07ae0], gear: 0x9a8a78, heavy: true },
+const FACE = { // eyes, brows, lips and marks
+  vesper: { iris: '#4a9c8c', brow: '#2c1a35', bw: 5, lip: 'rgba(168,62,78,.72)', blush: 'rgba(214,92,88,.30)', lash: 1, mark: x => { x.fillStyle = 'rgba(122,244,255,.9)'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(256 + s * 122, 322); x.lineTo(256 + s * 150, 312); x.lineTo(256 + s * 146, 326); x.lineTo(256 + s * 124, 334); x.fill(); } } },
+  koda: { iris: '#6b3f1c', brow: '#140c0a', bw: 10, lip: 'rgba(120,58,48,.42)', stubble: 'rgba(20,12,10,.40)', mark: x => { x.fillStyle = 'rgba(240,138,36,.92)'; x.fillRect(140, 330, 46, 9); x.fillRect(146, 345, 36, 7); x.strokeStyle = 'rgba(60,28,18,.7)'; x.lineWidth = 3; x.beginPath(); x.moveTo(330, 196); x.lineTo(338, 236); x.stroke(); } },
+  hale: { iris: '#7ea4c0', brow: '#8a8c92', bw: 9, lip: 'rgba(150,80,70,.35)', old: 1, mark: x => { x.strokeStyle = 'rgba(150,70,60,.65)'; x.lineWidth = 4; x.beginPath(); x.moveTo(170, 190); x.quadraticCurveTo(182, 260, 172, 330); x.stroke(); } },
+  nyx: { iris: '#3a8a5a', brow: '#2a1c18', bw: 6, lip: 'rgba(0,0,0,0)' }
 };
-const EG = {}; async function buildEnemies(step) { EG.std = soldierGeometry(false); await step(); EG.heavy = soldierGeometry(true); await step(); for (const k in ETYPES) ETYPES[k].mat = bodyMat(ETYPES[k].cam, ETYPES[k].gear); }
+function paintAgent(name) { // left: front of the body, middle: back, right: face. Everything is drawn over the sculpted colours
+  const c = document.createElement('canvas'); c.width = 1536; c.height = 1024; const x = c.getContext('2d'), F = FACE[name]; x.lineCap = x.lineJoin = 'round';
+  const at = (X, Y, back) => [(back ? 768 - X * 640 : 256 + X * 640), 1024 - Y * 640], path = (P, b) => { x.beginPath(); P.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...at(...p, b))); }, seam = (P, b, col = 'rgba(8,8,14,.55)', w = 2.4) => { x.strokeStyle = col; x.lineWidth = w; path(P, b); x.stroke(); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 1; x.save(); x.translate(1.6, 1.6); path(P, b); x.stroke(); x.restore(); }, stitch = (P, b, col = 'rgba(255,255,255,.45)') => { x.setLineDash([4, 4]); x.strokeStyle = col; x.lineWidth = 1.2; path(P, b); x.stroke(); x.setLineDash([]); };
+  const both = f => { for (const b of [false, true]) for (const s of [1, -1]) f(b, s); };
+  both((b, s) => { seam([[s * .175, .90], [s * .172, .56]], b); seam([[s * .160, .42], [s * .158, .27]], b); stitch([[s * .150, .90], [s * .150, .60]], b); seam([[s * .070, .90], [s * .150, .845]], b); seam([[s * .060, .62], [s * .165, .605]], b); });
+  if (name === 'vesper') { both((b, s) => { seam([[s * .050, 1.42], [s * .092, 1.30], [s * .086, 1.19]], b); stitch([[s * .042, 1.41], [s * .083, 1.30], [s * .078, 1.19]], b); x.fillStyle = 'rgba(233,230,223,.9)'; path([[s * .135, .90], [s * .150, .90], [s * .148, .60], [s * .136, .60]], b); x.fill(); }); for (const s of [1, -1]) { x.fillStyle = 'rgba(20,20,28,.55)'; path([[s * .055, 1.245], [s * .118, 1.270], [s * .118, 1.262], [s * .055, 1.237]]); x.fill(); } }
+  if (name === 'koda') { both((b, s) => { seam([[s * .060, 1.44], [s * .150, 1.34]], b); stitch([[s * .060, 1.43], [s * .148, 1.33]], b); }); for (const s of [1, -1]) { seam([[s * .060, 1.105], [s * .140, 1.105], [s * .140, 1.055], [s * .060, 1.055], [s * .060, 1.105]]); } }
+  if (name === 'hale') { both((b, s) => { seam([[s * .150, 1.40], [s * .140, 1.02], [s * .175, .62]], b); stitch([[s * .142, 1.38], [s * .132, 1.02], [s * .166, .64]], b); }); for (let i = 0; i < 4; i++) for (const s of [1, -1]) { x.fillStyle = '#c79a4b'; x.beginPath(); x.arc(...at(s * .112, 1.02 + i * .055), 5, 0, 7); x.fill(); x.fillStyle = 'rgba(255,240,200,.8)'; x.beginPath(); x.arc(at(s * .112, 0)[0] - 1.5, at(0, 1.02 + i * .055)[1] - 1.5, 1.6, 0, 7); x.fill(); } }
+  if (name === 'nyx') { both((b, s) => { seam([[s * .040, 1.43], [s * .120, 1.20], [s * .080, 1.03]], b); stitch([[s * .048, 1.43], [s * .128, 1.20], [s * .088, 1.03]], b); x.fillStyle = 'rgba(214,219,226,.85)'; path([[s * .092, .97], [s * .104, .97], [s * .140, .66], [s * .126, .66]], b); x.fill(); }); }
+  // emblem on the back
+  x.save(); x.translate(...at(0, name === 'vesper' ? 1.215 : 1.10, true)); x.strokeStyle = 'rgba(255,255,255,.88)'; x.fillStyle = 'rgba(255,255,255,.88)'; x.lineWidth = 5; if (name === 'hale') { x.beginPath(); x.arc(0, 0, 26, 0, 7); x.stroke(); x.fillRect(-4, -16, 8, 32); x.fillRect(-16, -4, 32, 8); } else if (name === 'nyx') { x.beginPath(); x.moveTo(0, -26); x.lineTo(22, 0); x.lineTo(0, 26); x.lineTo(-22, 0); x.closePath(); x.stroke(); x.beginPath(); x.arc(0, 0, 6, 0, 7); x.fill(); } else for (let i = 0; i < 2; i++) { x.beginPath(); x.moveTo(-24, -8 + i * 14); x.lineTo(0, 8 + i * 14); x.lineTo(24, -8 + i * 14); x.stroke(); } x.restore();
+  // face: 2133 pixels a metre, centre x 256, y = (1.77 - Y) * 2133
+  x.save(); x.beginPath(); x.rect(1024, 0, 512, 576); x.clip(); x.translate(1024, 0); const Y = y => (1.77 - y) * 2133, soft = (X, y, r, col, sx = 1, sy = 1) => { x.save(); x.translate(X, y); x.scale(sx, sy); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.restore(); };
+  const ey = Y(1.6545); for (const s of [1, -1]) { const ex = 256 + s * 65; soft(ex, ey - 8, 58, 'rgba(70,28,24,.42)', 1.1, .8); if (F.blush) soft(256 + s * 92, Y(1.628), 46, F.blush, 1.1, .7); soft(256 + s * 21, Y(1.622), 16, 'rgba(60,20,16,.55)', 1, .6); soft(256 + s * 58, Y(1.600), 34, 'rgba(90,40,30,.20)', .5, 1.2); }
+  soft(256, Y(1.6115), 26, 'rgba(80,30,24,.40)', 1.4, .5); soft(256, Y(1.576), 34, 'rgba(80,34,26,.30)', 1.3, .4); soft(256, Y(1.650), 16, 'rgba(255,225,200,.30)', .5, 2.4);
+  if (F.stubble) { x.fillStyle = F.stubble; for (let i = 0; i < 2600; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()), X = Math.cos(a) * r * 118, q = Math.sin(a) * r * 70; if (q < -10 && Math.abs(X) < 46 && q > -48) continue; x.fillRect(256 + X, Y(1.588) + q, 1.7, 2.4); } }
+  if (F.old) { x.strokeStyle = 'rgba(110,56,44,.42)'; x.lineWidth = 2.6; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(198, Y(1.706 + i * .008)); x.quadraticCurveTo(256, Y(1.710 + i * .008), 314, Y(1.706 + i * .008)); x.stroke(); } for (const s of [1, -1]) for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(256 + s * 104, ey - 6 + i * 8); x.lineTo(256 + s * 122, ey - 14 + i * 13); x.stroke(); } }
+  if (F.lip !== 'rgba(0,0,0,0)') { const ly = Y(1.5965); x.fillStyle = F.lip; x.beginPath(); x.moveTo(206, ly); x.quadraticCurveTo(236, ly - 18, 248, ly - 15); x.quadraticCurveTo(256, ly - 11, 264, ly - 15); x.quadraticCurveTo(276, ly - 18, 306, ly); x.quadraticCurveTo(256, ly + 34, 206, ly); x.fill(); x.strokeStyle = 'rgba(50,14,14,.75)'; x.lineWidth = 3; x.beginPath(); x.moveTo(204, ly); x.quadraticCurveTo(240, ly + 5, 256, ly + 2); x.quadraticCurveTo(272, ly + 5, 308, ly); x.stroke(); soft(256, ly + 13, 16, 'rgba(255,220,210,.35)', 1.4, .4); }
+  for (const s of [1, -1]) { // eyes: shaped lids over a painted ball
+    const ex = 256 + s * 65, w = 31, h = F.old ? 11 : F.lash ? 15 : 12.5; x.save(); x.beginPath(); x.moveTo(ex - s * w, ey + 4); x.quadraticCurveTo(ex - s * 6, ey - h * 1.75, ex + s * w, ey - 3); x.quadraticCurveTo(ex + s * 4, ey + h * 1.35, ex - s * w, ey + 4); x.save(); x.clip(); x.fillStyle = '#efe9e2'; x.fillRect(ex - 40, ey - 40, 80, 80); const g = x.createRadialGradient(ex, ey - 1, 2, ex, ey - 1, 14.5); g.addColorStop(0, F.iris); g.addColorStop(.72, F.iris); g.addColorStop(1, '#0d0d10'); x.fillStyle = g; x.beginPath(); x.arc(ex, ey - 1, 14.5, 0, 7); x.fill(); x.fillStyle = '#07070a'; x.beginPath(); x.arc(ex, ey - 1, 6.4, 0, 7); x.fill(); x.fillStyle = 'rgba(20,10,14,.42)'; x.fillRect(ex - 40, ey - 40, 80, 40 - h * .45); x.fillStyle = '#fff'; x.beginPath(); x.arc(ex + 4.6, ey - 6, 3.2, 0, 7); x.fill(); x.restore();
+    x.strokeStyle = 'rgba(24,10,12,.95)'; x.lineWidth = F.lash ? 6 : 4; x.beginPath(); x.moveTo(ex - s * w, ey + 4); x.quadraticCurveTo(ex - s * 6, ey - h * 1.75, ex + s * (w + (F.lash ? 9 : 1)), ey - (F.lash ? 10 : 4)); x.stroke(); x.strokeStyle = 'rgba(70,24,22,.6)'; x.lineWidth = 2; x.beginPath(); x.moveTo(ex + s * w, ey - 3); x.quadraticCurveTo(ex + s * 4, ey + h * 1.35, ex - s * w, ey + 4); x.stroke(); x.strokeStyle = 'rgba(70,28,24,.55)'; x.lineWidth = 2.4; x.beginPath(); x.moveTo(ex - s * 26, ey - 13); x.quadraticCurveTo(ex, ey - h * 2 - 8, ex + s * 34, ey - 13); x.stroke(); x.restore();
+    x.fillStyle = F.brow; x.beginPath(); x.moveTo(ex - s * 36, ey - 37); x.quadraticCurveTo(ex + s * 6, ey - 54 - F.bw * .5, ex + s * 44, ey - 36); x.quadraticCurveTo(ex + s * 6, ey - 52 + F.bw, ex - s * 36, ey - 37 + F.bw * 1.2); x.fill();
+  }
+  F.mark?.(x); x.restore(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const agentMat = (name, tint) => { const A = AGENTS[name], k = tint.join(); if (!A.mats[k]) { const m = A.mats[k] = mat({ kind: 'agent', color: 0xffffff, rough: 1, metal: 0 }); m.vertexColors = false; m.userData.u = { tPaint: { value: A.paint }, tintA: { value: new THREE.Color(tint[0]) }, tintB: { value: new THREE.Color(tint[1]) } }; } return A.mats[k]; };
+const ETYPES = {
+  rifleman: { hp: 100, speed: 3.6, burst: [3, 6], rate: .115, dmg: 7, acc: 1, range: [9, 26], score: 100, cam: [0xe23a28, 0x8a1c14], look: 'koda' },
+  rusher: { hp: 85, speed: 5.4, burst: [4, 8], rate: .085, dmg: 5, acc: 1.5, range: [4, 12], score: 120, cam: [0xf0a01c, 0x94540c], look: 'nyx' },
+  heavy: { hp: 340, speed: 2.3, burst: [10, 18], rate: .095, dmg: 7, acc: 1.35, range: [7, 20], score: 300, cam: [0x8f3fc0, 0x4a1a68], look: 'hale', heavy: true },
+};
+async function buildEnemies(step) { for (const A of AGENT_DATA) { AGENTS[A.name] = { geo: await agentGeo(A), paint: paintAgent(A.name), mats: {} }; A.data = ''; await step(); } Enemy.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); }
 
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _a = v3(), _b = v3(), _c = v3(), UP = v3(0, 1, 0);
 const basisQ = (x, y, out) => { const X = _a.copy(x).normalize(), Z = _b.crossVectors(X, y).normalize(), Y = _c.crossVectors(Z, X); return out.setFromRotationMatrix(_m4.makeBasis(X, Y, Z)); };
@@ -65,13 +73,17 @@ const Hull = {
 };
 class Enemy {
   constructor(heavy) {
-    this.root = new THREE.Group(); scene.add(this.root); this.bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); const g = heavy ? EG.heavy : EG.std; this.heavy = heavy;
-    this.mesh = new THREE.SkinnedMesh(g, ETYPES.rifleman.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.bones.forEach(b => this.mesh.add(b)); const inv = BONES.map(([a]) => new THREE.Matrix4().makeTranslation(...BIND[a].map(x => -x)));
-    this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.root.add(this.mesh); this.hull = new THREE.SkinnedMesh(g, Hull.mat); this.hull.frustumCulled = false; this.hull.bind(this.mesh.skeleton, new THREE.Matrix4()); this.root.add(this.hull); this.gun = VM.simpleRifle.clone(); this.gun.scale.setScalar(1.12); this.root.add(this.gun);
+    this.root = new THREE.Group(); scene.add(this.root); this.bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); this.agent = heavy ? 'hale' : 'koda'; const g = AGENTS[this.agent].geo[1]; this.heavy = heavy;
+    this.mesh = new THREE.SkinnedMesh(g, agentMat(this.agent, ETYPES.rifleman.cam)); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.bones.forEach(b => this.mesh.add(b)); const inv = BONES.map(([a]) => new THREE.Matrix4().makeTranslation(...BIND[a].map(x => -x)));
+    this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.root.add(this.mesh); this.hull = new THREE.SkinnedMesh(g, Hull.mat); this.hull.frustumCulled = false; this.hull.bind(this.mesh.skeleton, new THREE.Matrix4()); this.root.add(this.hull); this.shade = new THREE.SkinnedMesh(g, Enemy.shade); this.shade.frustumCulled = false; this.shade.castShadow = true; this.shade.bind(this.mesh.skeleton, new THREE.Matrix4()); this.root.add(this.shade); this.gun = VM.simpleRifle.clone(); this.gun.scale.setScalar(1.12); this.root.add(this.gun);
     this.j = {}; for (const k of J) this.j[k] = v3(); this.w = {}; for (const k of J) this.w[k] = v3(); this.alive = false; this.used = false; this.root.visible = false;
   }
+  dress(look, tint) { const A = AGENTS[look]; this.agent = look; this.mesh.material = agentMat(look, tint); this.mesh.geometry = this.hull.geometry = this.shade.geometry = A.geo[1]; }
+  detail() { // full detail only up close, nothing at all when off screen
+    const c = this.rag ? this.rag.p.pelvis : this.root.position, d = v3().subVectors(c, camera.position), l = d.length(), z = camera.fov / 72; _a.set(0, 0, -1).applyQuaternion(camera.quaternion); const seen = l < 4 || d.dot(_a) > l * .28; this.mesh.visible = seen; this.mesh.geometry = AGENTS[this.agent].geo[l * z < (coarse() ? 5 : 13) ? 0 : 1];
+  }
   spawn(type, p) {
-    const T = this.T = ETYPES[type]; this.type = type; this.hull.visible = true; this.mesh.material = T.mat; this.hp = T.hp * (1 + (Game.wave - 1) * .04); this.pos = p.clone(); this.yaw = Math.random() * 6.28; this.used = this.alive = true; this.root.visible = true; this.root.scale.setScalar(type === 'heavy' ? 1.08 : rand(.97, 1.03));
+    const T = this.T = ETYPES[type]; this.type = type; this.hull.visible = true; this.dress(type === 'rifleman' ? pick(AKEYS) : T.look, T.cam); this.hp = T.hp * (1 + (Game.wave - 1) * .04); this.pos = p.clone(); this.yaw = Math.random() * 6.28; this.used = this.alive = true; this.root.visible = true; this.root.scale.setScalar(type === 'heavy' ? 1.08 : rand(.97, 1.03));
     Object.assign(this, { ph: rand(0, 6), spd: 0, vx: 0, vz: 0, crouch: 0, wantCrouch: 0, aim: 0, pitch: 0, path: null, pi: 0, state: 'move', t: rand(0, .4), fire: 0, burst: 0, seen: 0, lastSeen: 9, recoil: 0, hurt: 0, rag: null, dead: 0, step: 0, los: false, losT: rand(0, .2), flash: 0, stag: 0 });
     this.gun.visible = true; this.gun.position.set(0, 0, 0); this.gun.scale.setScalar(1.12); this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0);
   }
@@ -82,7 +94,7 @@ class Enemy {
     const py = .955 - .40 * c - .045 * run - .02 + bob; j.pelvis.set(Math.sin(ph) * .015 * mv, py, -.03 * c); const lean = .07 + run * .20 * (mz > .3 ? 1 : .3) + c * .10 - hurt * .30, tw = -.42 * aim - .1, up = v3(Math.sin(ph) * .02 * mv, Math.cos(lean), Math.sin(lean));
     j.spine.copy(j.pelvis).addScaledVector(up, .14); j.neck.copy(j.spine).addScaledVector(up, .38 + br); const X = v3(Math.cos(tw), 0, -Math.sin(tw)); X.addScaledVector(up, -X.dot(up)).normalize(); const Z = v3().crossVectors(X, up);
     for (const L of [1, -1]) {
-      const k = L > 0 ? 'L' : 'R', hp = v3(L * .095, -.04, 0), f = ph + (L > 0 ? 0 : Math.PI); j['hi' + k].copy(j.pelvis).add(hp); j['sh' + k].copy(j.neck).addScaledVector(X, L * .185).addScaledVector(up, -.07);
+      const k = L > 0 ? 'L' : 'R', hp = v3(L * .095, -.04, 0), f = ph + (L > 0 ? 0 : Math.PI); j['hi' + k].copy(j.pelvis).add(hp); j['sh' + k].copy(j.neck).addScaledVector(X, L * .170).addScaledVector(up, -.072);
       const st = L > 0 ? .17 + .16 * c : -.17 - .20 * c, swing = Math.cos(f) * A, lift = Math.max(0, -Math.sin(f)) * (.07 + .16 * run) * mv, an = j['an' + k].set(L * (.13 + .03 * c) + mx * swing, .10 + lift + (L < 0 ? .06 * c * (1 - mv) : 0), st * (1 - mv) + mz * swing);
       ik(j['hi' + k], an, LEN.th, LEN.sh, v3(L * .22, .1, 1), j['kn' + k]); const tp = lift * 2.4 + (L < 0 ? .5 * c * (1 - mv) : 0); j['to' + k].set(an.x + L * .03, an.y - .065 - Math.sin(tp) * .12, an.z + Math.cos(tp) * .17);
     }

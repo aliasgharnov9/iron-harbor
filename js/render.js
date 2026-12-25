@@ -16,6 +16,10 @@ vec3 vor(vec2 p,float per){ vec2 i=floor(p),f=p-i; float a=9.,b=9.,id=0.; for(in
 `;
 // each surface: albedo a, height h (tile units), roughness r, metalness m, tint mask t
 const SURF = {
+  stone: `float n=fbm(u*6.,6.,5), f=fbm(u*70.,70.,3); vec3 v=vor(u*40.,40.); float pit=smoothstep(.16,.05,v.x)*step(.78,v.z); a=vec3(.80+.30*(n-.5)+.12*(f-.5))*vec3(1.,.985,.95); a*=1.-.35*pit; h=f*.0012+n*.002-pit*.002; r=.84;`,
+  tile: `vec2 p=vec2(u.x*7.,u.y*5.); vec2 c=floor(p),q=fract(p); float id=h21(mod(c,vec2(7.,5.))+3.), w=abs(q.x-.5)*2.; float arc=sqrt(max(0.,1.-w*w*.96)), low=smoothstep(.72,1.,w), n=fbm(u*18.,18.,4); a=mix(vec3(.74,.70,.66),vec3(1.05,1.,.94),id)*(.72+.5*n); a*=1.-.62*low; a*=1.-.5*smoothstep(.10,.0,q.y); a=mix(a,vec3(.42,.46,.34),smoothstep(.60,.70,n)*.35); h=arc*.030+(1.-q.y)*.012; r=.86;`,
+  brick: `vec2 p=u*vec2(8.,24.); p.x+=.5*mod(floor(p.y),2.); vec2 c=floor(p),q=fract(p); c.x=mod(c.x,8.); float id=h21(c+5.), gap=max(smoothstep(.10,.04,min(q.y,1.-q.y)),smoothstep(.035,.012,min(q.x,1.-q.x))), n=fbm(u*30.,30.,4); a=mix(vec3(.40,.17,.10),vec3(.66,.34,.21),id)*(.7+.6*n); a=mix(a,vec3(.58,.51,.42)*(.8+.4*n),gap); h=(1.-gap)*.004; r=.92;`,
+  cobble: `vec2 p=u*vec2(14.,14.); p.x+=.5*mod(floor(p.y),2.); vec2 c=floor(p),q=fract(p)-.5; c.x=mod(c.x,14.); float id=h21(c+9.), n=fbm(u*24.,24.,4); q+=(h22(c+2.)-.5)*.08; float d=length(max(abs(q)-vec2(.24,.22),0.))-.17, s=smoothstep(.05,-.10,d); a=mix(vec3(.30,.27,.24),vec3(.56,.50,.43),id)*(.72+.55*n); a=mix(vec3(.22,.21,.13)*(.6+.8*n),a,smoothstep(.03,-.03,d)); h=s*.010+n*.0014; r=mix(.95,.68,s);`,
   plaster: `float n=fbm(u*5.,5.,5), f=fbm(u*60.,60.,3); a=vec3(.86+.20*(n-.5)+.08*(f-.5)); h=f*.0012+n*.002; r=.9;`,
   paving: `vec2 p=u*8.; float row=floor(p.y); p.x+=.5*mod(row,2.); vec2 c=floor(p),q=fract(p); c.x=mod(c.x,8.); float id=h21(c+3.), e=min(min(q.x,1.-q.x),min(q.y,1.-q.y)), gap=smoothstep(.045,.015,e), n=fbm(u*20.,20.,4); a=mix(vec3(.58,.47,.35),vec3(.72,.62,.48),id)*(.84+.32*n); a=mix(a,vec3(.36,.30,.23),gap); h=(1.-gap)*.004+n*.0012; r=.86;`,
   ground: `float big=fbm(u*6.,6.,5), mid=fbm(u*26.,26.,4); vec3 v=vor(u*170.,170.), v2=vor(u*75.,75.); float stone=smoothstep(.55,.15,v.x)*step(.35,v.z), s2=smoothstep(.5,.15,v2.x)*step(.6,v2.z);
@@ -93,7 +97,7 @@ function patchChunks() {
 }
 const GI_PARS = `uniform sampler3D giT; uniform vec3 giO; uniform vec3 giS; uniform sampler2D tNoise; uniform float time;\n`;
 const GI_HOOK = `
-  { vec3 wN=inverseTransformDirection(normal,viewMatrix); vec4 gi=texture(giT,(wPos+wN*.75-giO)/giS); float sv=gi.a*gi.a*.25+gi.a*.75;
+  { vec3 wN=inverseTransformDirection(normal,viewMatrix); vec4 gi=texture(giT,(wPos+wN*.75-giO)/giS); float sv=max(gi.a*gi.a*.25+gi.a*.75,.15);
     reflectedLight.indirectDiffuse*=sv; reflectedLight.indirectDiffuse+=gi.rgb*1.5*diffuseColor.rgb*(1.-metalness*0.); reflectedLight.indirectSpecular*=smoothstep(.02,.55,gi.a); reflectedLight.indirectSpecular+=gi.rgb*material.specularColor*.5; }
 `;
 function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std', grime = 0, ...o }) {
@@ -129,6 +133,13 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
       f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + GI_HOOK + `
         if(reflOn>.5){ vec4 q=reflM*vec4(wPos,1.); vec3 wn=inverseTransformDirection(normal,viewMatrix); vec2 ru=q.xy/q.w+wn.xz*(.14+.0*q.w); float w=max(damp*.75,puddle); float lod=mix(4.2,.0,puddle);
           vec3 rc=textureLod(tRefl,ru,lod).rgb; float c=saturate(dot(normalize(vViewPosition),normal)); float F=.022+.978*pow(1.-c,5.); F*=mix(.5,1.,puddle); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,min(rc,vec3(12.))*F,w); }`);
+    } else if (kind === 'wall' || kind === 'pave') {
+      f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tBrick;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (kind === 'wall' ? `
+        { vec3 fn=normalize(cross(dFdx(wPos),dFdy(wPos))); vec2 bu=abs(fn.x)>abs(fn.z)?wPos.zy+vec2(31.7*sign(fn.x),0.):wPos.xy+vec2(77.3*sign(fn.z),0.); float side=1.-step(.7,abs(fn.y)); vec4 n1=texture2D(tNoise,bu*.043), n2=texture2D(tNoise,bu*.19+.37), n3=texture2D(tNoise,vec2(bu.x*.55,bu.y*.035));
+          float low=smoothstep(2.6,0.,wPos.y), q=n1.r*.62+n2.g*.38+low*.030, hole=smoothstep(.613,.619,q)*side, rim=smoothstep(.598,.613,q)*(1.-hole)*side;
+          diffuseColor.rgb*=.90+.42*(n1.g-.30); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55+vec3(.38,.35,.29)*.5,smoothstep(.50,.62,n2.r)*.35); diffuseColor.rgb*=1.-.15*smoothstep(.48,.70,n3.g)*side; float d=smoothstep(1.7,0.,wPos.y+(n2.r-.5)*3.2); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.54,.45),d*.75*side);
+          float cr=smoothstep(.0045,.001,abs(n1.b-.5))*smoothstep(.52,.58,n2.g)*side; diffuseColor.rgb*=1.-.45*cr; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.60,.50),rim*.75); vec3 bk=texture2D(tBrick,bu*vec2(.52,.55)).rgb; float edge=smoothstep(.632,.613,q); diffuseColor.rgb=mix(diffuseColor.rgb,bk*(1.-.55*edge),hole); }` : `
+        { vec4 n1=texture2D(tNoise,wPos.xz*.021), n2=texture2D(tNoise,wPos.zx*.13+.3); float op=texture(giT,(wPos+vec3(0.,.7,0.)-giO)/giS).a; diffuseColor.rgb*=.80+.55*(n1.r-.12)*.75; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.60,.54,.46),smoothstep(.50,.62,n1.g*.6+n2.r*.4)*.55); float nr=smoothstep(.62,.22,op+(n2.g-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.52,.42),nr*.75); roughnessFactor=mix(roughnessFactor,.55,smoothstep(.52,.64,n2.r)*.5); }`)).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + GI_HOOK);
     } else f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + GI_HOOK);
     if (kind === 'body') { // soldiers and gloves: per-vertex material + procedural weave / camo
       v = v.replace('#include <common>', '#include <common>\nattribute vec3 aMat; varying vec3 vMat; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vMat=aMat; vBind=position;');
@@ -138,6 +149,21 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
         vec3 cm=mix(camoA,camoB,smoothstep(.49,.51,k1.r*.7+k2.b*.3)); cm=mix(cm,camoC,smoothstep(.545,.56,k2.r*.75+k1.b*.25)); diffuseColor.rgb=mix(diffuseColor.rgb*gear,cm,vMat.y);
         float dirt=k2.g; diffuseColor.rgb*=.72+.55*dirt; float fd=clamp(1.-length(vViewPosition)*.11,0.,1.); float wv=(sin(vBind.x*2400.)*sin(vBind.y*2400.)+sin(vBind.z*2400.)*sin(vBind.y*2400.))*fd*vMat.z; diffuseColor.rgb*=1.+.14*wv;`);
       f = f.replace('#include <normal_fragment_maps>', `{ vec3 gp=vec3(tri(tNoise,vBind*7.,bn).b-.5,tri(tNoise,vBind*7.+.31,bn).b-.5,tri(tNoise,vBind*7.+.67,bn).b-.5); normal=normalize(normal+gp*.9*vMat.z); }`);
+    }
+    if (kind === 'agent') { // sculpted characters: painted overlay, team colour, soft skin, rim light
+      v = v.replace('#include <common>', '#include <common>\nattribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying vec3 vBind; varying float vBack;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vMat=aMat; vCol=vec4(aCol.rgb*aCol.rgb,aCol.a); vBind=position; vBack=normal.z;');
+      f = f.replace('#include <common>', `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying vec3 vBind; varying float vBack; uniform sampler2D tPaint; uniform vec3 tintA; uniform vec3 tintB; float skinF=0.;
+        vec4 tri(sampler2D t,vec3 p,vec3 n){ vec3 w=pow(abs(n),vec3(4.)); w/=w.x+w.y+w.z; return texture2D(t,p.zy)*w.x+texture2D(t,p.xz)*w.y+texture2D(t,p.xy)*w.z; }`);
+      f = f.replace('#include <roughnessmap_fragment>', `float roughnessFactor=max(vMat.x,.12); vec3 bn=normalize(cross(dFdx(vBind),dFdy(vBind))+1e-9); skinF=smoothstep(.7,.95,vMat.w); float hairF=smoothstep(.3,.48,vMat.w)*(1.-smoothstep(.52,.7,vMat.w)), fd=clamp(1.-length(vViewPosition)*.12,0.,1.);
+        float g=vMat.y*vMat.y; vec3 base=vCol.rgb+mix(tintB*(g*2.8),tintA*(.06+g*.92),smoothstep(.10,.5,g));
+        vec2 pu; float on=0.; if(skinF>.5&&vBind.y>1.52&&vBack>.05){ pu=vec2((1024.+(256.+vBind.x*2133.))/1536.,1.-(1.77-vBind.y)*2133./1024.); on=step(abs(vBind.x),.118)*step(1.502,vBind.y)*smoothstep(.05,.3,vBack); }
+        else if(vBind.y<1.50&&abs(vBind.x)<.21&&skinF<.5){ pu=vec2((vBack>0.?256.+vBind.x*640.:768.-vBind.x*640.)/1536.,vBind.y*640./1024.); on=smoothstep(.2,.5,abs(vBack))*step(.3,vMat.z+step(.4,vMat.y)); }
+        vec4 pt=textureGrad(tPaint,pu,dFdx(vBind.xy)*(skinF>.5?vec2(1.389,2.083):vec2(.4167,.625)),dFdy(vBind.xy)*(skinF>.5?vec2(1.389,2.083):vec2(.4167,.625))); base=mix(base,pt.rgb,pt.a*on); if(skinF>.5) roughnessFactor=mix(roughnessFactor,.22,on*pt.a*step(length(vec2(abs(vBind.x)-.0305,vBind.y-1.6545)),.013));
+        vec4 k=tri(tNoise,vBind*1.7,bn); base*=mix(1.,.90+.2*k.g,1.-skinF*.7); base*=mix(.82,1.04,smoothstep(0.,1.1,vBind.y));
+        float wv=(sin(vBind.x*2300.)*sin(vBind.y*2300.)+sin(vBind.z*2300.)*sin(vBind.y*2300.))*fd*fd*vMat.z*(1.-skinF); base*=1.+.12*wv; base*=1.+hairF*.35*(tri(tNoise,vBind*vec3(9.,1.3,9.),bn).b-.5)*2.; diffuseColor.rgb=base;`);
+      f = f.replace('#include <normal_fragment_maps>', `{ vec3 gp=vec3(tri(tNoise,vBind*6.,bn).b-.5,tri(tNoise,vBind*6.+.31,bn).b-.5,tri(tNoise,vBind*6.+.67,bn).b-.5); normal=normalize(normal+gp*.28*vMat.z*(1.-skinF)); }`);
+      f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vCol.rgb*vCol.a*vCol.a*3.2;');
+      f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n { float nv=saturate(dot(normal,normalize(vViewPosition))); vec3 wn=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=diffuseColor.rgb*skinF*vec3(.30,.10,.07)*(1.-nv*.5); reflectedLight.directSpecular+=(diffuseColor.rgb*.8+.06)*pow(1.-nv,3.2)*(.55+.45*wn.y)*.9; reflectedLight.indirectDiffuse+=diffuseColor.rgb*.16; }`);
     }
     s.fragmentShader = f; s.vertexShader = v;
   };

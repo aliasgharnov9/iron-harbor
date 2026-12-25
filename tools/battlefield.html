@@ -1,0 +1,24 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Packs scanned objects from Poly Haven (CC0) into one small file: nearby corners are merged, colours and bumps stay in the pictures.
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.pack = async list => {
+  const head = {}, out = []; let at = 0; const put = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), o = at; out.push(u); at += u.length; while (at % 4) { out.push(new Uint8Array(1)); at++; } return o; };
+  for (const [name, o] of Object.entries(list)) {
+    const g = await new GLTFLoader().loadAsync(`/assets/obj/${name}/${name}.gltf`); g.scene.updateMatrixWorld(true); const parts = {};
+    g.scene.traverse(m => { if (!m.isMesh) return; const nm = (m.name || '') + '|' + (m.parent?.name || ''); if (o.skip && new RegExp(o.skip).test(nm)) return; const mi = o.mats ? (new RegExp(o.mats).test(m.material.name + (m.material.map?.name || '')) ? 1 : 0) : 0, pn = (o.parts || []).some(q => new RegExp(q).test(nm)) ? 'move' : /namaq/.test(name) ? nm.match(/_[a-d](?=\||$)/)[0] : 'main'; (parts[pn + (mi ? '_b' : '')] ||= []).push(m); });
+    for (const [pn, ms] of Object.entries(parts)) {
+      const cell = new Map(), VX = [], sub = new Map(), I = [], c = o.cell, p = new THREE.Vector3(), n = new THREE.Vector3(); let raw = 0;
+      for (const m of ms) { const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, T = G.attributes.uv, X = G.index, nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), id = [];
+        for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); const u = T.getX(i), v = T.getY(i), k = c ? [p.x, p.y, p.z].map(a => Math.round(a / c)).join() : VX.length + 'x'; let C = cell.get(k); if (!C) cell.set(k, C = { p: [0, 0, 0], n: 0 }); C.p[0] += p.x; C.p[1] += p.y; C.p[2] += p.z; C.n++;
+          const q = k + '|' + [n.x, n.y, n.z].map(a => Math.round(a * 1.3)).join() + '|' + Math.floor(u * 14) + ',' + Math.floor(v * 14); let S = sub.get(q); if (S === undefined) { S = VX.length; sub.set(q, S); VX.push({ C, n: [0, 0, 0], u: 0, v: 0, k: 0 }); } const s = VX[S]; s.n[0] += n.x; s.n[1] += n.y; s.n[2] += n.z; s.u += u; s.v += v; s.k++; id.push(S); }
+        for (let i = 0; i < X.count; i += 3) { raw++; const a = id[X.getX(i)], b = id[X.getX(i + 1)], d = id[X.getX(i + 2)]; if (VX[a].C !== VX[b].C && VX[b].C !== VX[d].C && VX[a].C !== VX[d].C) I.push(a, b, d); } }
+      const seen = new Set(), J = []; for (let i = 0; i < I.length; i += 3) { const k = [I[i], I[i + 1], I[i + 2]].sort((a, b) => a - b).join(); if (!seen.has(k)) { seen.add(k); J.push(I[i], I[i + 1], I[i + 2]); } }
+      const use = new Map(), V = []; const K = J.map(i => { if (!use.has(i)) { use.set(i, V.length); V.push(VX[i]); } return use.get(i); });
+      const Ps = new Float32Array(V.length * 3), Us = new Float32Array(V.length * 2), Ns = new Int8Array(V.length * 4), lo = [9, 9, 9], hi = [-9, -9, -9]; V.forEach((s, i) => { for (let a = 0; a < 3; a++) { const x = Math.round(s.C.p[a] / s.C.n * 8192) / 8192; Ps[i * 3 + a] = x; lo[a] = Math.min(lo[a], x); hi[a] = Math.max(hi[a], x); } Us[i * 2] = Math.round(s.u / s.k * 4096) / 4096; Us[i * 2 + 1] = Math.round(s.v / s.k * 4096) / 4096; const l = Math.hypot(...s.n) || 1; for (let a = 0; a < 3; a++) Ns[i * 4 + a] = Math.round(s.n[a] / l * 127); });
+      const big = V.length > 65535, key = pn === 'main' ? name : name + '/' + pn; head[key] = { n: V.length, i: K.length, p: put(Ps), u: put(Us), m: put(Ns), x: put(new Uint16Array(K)), lo: lo.map(a => +a.toFixed(3)), hi: hi.map(a => +a.toFixed(3)) }; console.log(key, raw, '->', K.length / 3, 'triangles', big ? 'TOO BIG' : '', JSON.stringify(head[key].lo), JSON.stringify(head[key].hi));
+    }
+  }
+  let h = JSON.stringify(head); while ((h.length + 4) % 4) h += ' '; const b = new Blob([new Uint32Array([h.length]), h, ...out]), z = new Uint8Array(await new Response(b.stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let s = ''; for (let i = 0; i < z.length; i += 32768) s += String.fromCharCode(...z.subarray(i, i + 32768)); return btoa(s);
+}; window.ok = 1;
+</script>

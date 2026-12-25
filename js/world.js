@@ -1,6 +1,6 @@
 // The port: containers, warehouse, crane, props, colliders, baked bounce light, navigation grid.
 const HALF = 52, boxes = [], barrels = []; let M = {}, sun, ground, B = {};
-const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp', 'plaster', 'leaf', 'wall', 'stone', 'tile', 'gloss', 'iron', 'sign', 'awn', 'water'];
+const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp', 'plaster', 'leaf', 'wall', 'stone', 'tile', 'gloss', 'iron', 'sign', 'awn', 'water', 'brick', 'tin', 'soot'];
 
 function solid(cx, cy, cz, sx, sy, sz, color = 0x777777, mat = 'metal', extra) {
   const c = new THREE.Color(color), b = { x0: cx - sx / 2, x1: cx + sx / 2, y0: cy - sy / 2, y1: cy + sy / 2, z0: cz - sz / 2, z1: cz + sz / 2, r: c.r, g: c.g, b: c.b, mat, ...extra }; boxes.push(b); return b;
@@ -60,12 +60,7 @@ function container(x, z, along, L, n = 1, y0 = 0) { // along: 'x' | 'z'
     solid(x + jx, y0 + 1.295 + i * 2.6, z + jz, along === 'x' ? L : 2.44, 2.59, along === 'x' ? 2.44 : L, c);
   }
 }
-function crate(x, z, s = 1, y = 0, ry = 0) {
-  const m = mtx(x, y + s / 2, z, 0, ry, 0), t = s * .09, w = new THREE.Color(0xc9b291).multiplyScalar(srand(.65, 1)); B.wood.add(rbox(s - .05, s - .05, s - .05, .006), m, w, .9);
-  for (const a of [1, -1]) for (const b of [1, -1]) { for (const [sx, sy, sz, px, py, pz] of [[s, t, t, 0, a, b], [t, s, t, a, 0, b], [t, t, s, a, b, 0]]) B.wood.add(rbox(sx, sy, sz, .006), m.clone().multiply(mtx(px * (s - t) / 2, py * (s - t) / 2, pz * (s - t) / 2)), w.clone().multiplyScalar(.8), 1.7, sy === s); }
-  for (const r of [0, 1, 2, 3]) B.wood.add(rbox(s * 1.15, t, t * .4, .004), m.clone().multiply(mtx(0, 0, 0, 0, r * Math.PI / 2, 0)).multiply(mtx(0, 0, s / 2 - t * .3, 0, 0, .78)), w.clone().multiplyScalar(.85), 1.7);
-  const e = s * (ry ? 1.12 : 1); solid(x, y + s / 2, z, e, s, e, 0x8a6a45, 'wood');
-}
+function crate(x, z, s = 1, y = 0, ry = 0) { const n = s > .75 ? 2 : 1; for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) { const p = v3(0, y + k * s / n, (j - .5) * s / 2).applyMatrix4(mtx(0, 0, 0, 0, ry, 0)); prop('wooden_military_crate', x + p.x, p.y, z + p.z, ry + (srand() > .5 ? Math.PI : 0), [s / 1.25, s / n / .464, s / 2 / .53], tone(0xd2d8b4, .7, 1)); } const e = s * (ry ? 1.12 : 1); solid(x, y + s / 2, z, e, s, e, 0x8a6a45, 'wood'); }
 function pallet(x, z, y = 0, ry = 0) { const m = mtx(x, y, z, 0, ry, 0); for (let i = 0; i < 7; i++) B.wood.add(rbox(.11, .02, 1, .004), m.clone().multiply(mtx(-.52 + i * .173, .13, 0)), 0xb59c78, 1.7, true); for (const k of [-.45, 0, .45]) { B.wood.add(rbox(1.15, .02, .1, .004), m.clone().multiply(mtx(0, .11, k)), 0xa08a68, 1.7); for (const i of [-.5, 0, .5]) B.wood.add(rbox(.12, .09, .1, .004), m.clone().multiply(mtx(i, .055, k)), 0x907a5a, 1.7); } }
 const jersey = prof([[-.3, 0], [.3, 0], [.3, .08], [.18, .33], [.1, .86], [-.1, .86], [-.18, .33], [-.3, .08]], 2.4, .015);
 function barrier(x, z, along = 'x') { B.conc.add(jersey, mtx(x, 0, z, 0, along === 'x' ? 0 : Math.PI / 2, srand(-.01, .01)), new THREE.Color(1, 1, 1).multiplyScalar(srand(.8, 1.1)), .4); solid(x, .43, z, along === 'x' ? 2.4 : .5, .86, along === 'x' ? .5 : 2.4, 0x99958c, 'concrete'); }
@@ -84,7 +79,7 @@ function truck(x, z, dir, col) { // cargo truck along z, dir = +1/-1
   const cab = prof([[1.7, .75], [3.62, .75], [3.7, 1.0], [3.68, 1.75], [3.38, 2.75], [3.2, 2.86], [1.85, 2.9], [1.7, 2.8]], 2.3, .06); B.paint.add(cab, at(mtx()), c, .24);
   B.glass.add(rbox(1.98, .86, .03, .05), at(mtx(0, 2.28, 3.565, -.292, 0, 0)), 0x141a1e, 1); for (const s of [1, -1]) {
     B.glass.add(prof([[2.15, 1.85], [3.42, 1.85], [3.2, 2.62], [2.15, 2.62]], .02, .004), at(mtx(s * 1.145, 0, 0)), 0x141a1e, 1); B.dark.add(rbox(.02, 1.75, .015, .004), at(mtx(s * 1.153, 1.75, 2.02)), 0x222222); B.dark.add(rbox(.03, .04, .18, .01), at(mtx(s * 1.17, 1.55, 2.25)), 0x222222);
-    B.dark.add(rbox(.1, .42, .22, .03), at(mtx(s * 1.38, 2.2, 3.5)), 0x1a1a1a); B.dark.add(rbox(.3, .03, .03, .01), at(mtx(s * 1.24, 2.36, 3.45)), 0x1a1a1a); B.lamp.add(rbox(.34, .2, .05, .04), at(mtx(s * .82, 1.02, 3.71)), 0x7a7568); B.dark.add(rbox(.42, .28, .04, .04), at(mtx(s * .82, 1.02, 3.695)), 0x151515);
+    B.dark.add(rbox(.1, .42, .22, .03), at(mtx(s * 1.38, 2.2, 3.5)), 0x1a1a1a); B.dark.add(rbox(.3, .03, .03, .01), at(mtx(s * 1.24, 2.36, 3.45)), 0x1a1a1a); B.dark.add(rbox(.34, .2, .05, .04), at(mtx(s * .82, 1.02, 3.71)), 0x7a7568); B.dark.add(rbox(.42, .28, .04, .04), at(mtx(s * .82, 1.02, 3.695)), 0x151515);
     B.steel.add(cylG(.28, .28, 1.0, 18), at(mtx(s * .85, .78, .7, Math.PI / 2, 0, 0)), 0x9b9a96, 1); B.dark.add(rbox(.6, .06, .5, .02), at(mtx(s * .92, .5, 2.55)), 0x202020); B.dark.add(rbox(.5, .5, .02, .01), at(mtx(s * .85, .62, -3.5)), 0x111111);
     for (const w of [2.75, -1.75, -2.85]) tire(...v3(s * .98, .5, w).applyMatrix4(G).toArray(), .5, .3); B.dark.add(rbox(.12, .24, 7.0, .02), at(mtx(s * .42, .82, 0)), 0x1b1b1b);
   }
@@ -94,8 +89,7 @@ function truck(x, z, dir, col) { // cargo truck along z, dir = +1/-1
   solid(x, 1.75, z + dir * 2.7, 2.35, 2.3, 2.05, col); solid(x, 1.4, z - dir * 1.05, 2.45, 1.0, 5.1, 0x6d5c42, 'wood'); solid(x, .45, z + dir * .3, 2.2, .9, 6.6, 0x222222);
 }
 function barrel(x, z, red = true) {
-  const b = new Builder(), c = red ? 0xa81f12 : 0x2b4c66, pr = [[0, 0], [.28, 0], [.295, .02], [.285, .04], [.285, .27], [.298, .29], [.285, .31], [.285, .57], [.298, .59], [.285, .61], [.285, .84], [.295, .86], [.29, .88], [.27, .87], [.27, .85], [0, .85]].map(p => new THREE.Vector2(...p)); b.add(new THREE.LatheGeometry(pr, 28), null, c, 1.2); b.add(cylG(.03, .03, .03, 10), mtx(.16, .86, 0), 0x888888);
-  const m = b.mesh(M.paint); m.position.set(x, 0, z); m.rotation.y = srand(0, 6); scene.add(m); const s = solid(x, .44, z, .54, .88, .54, c, 'metal'); const o = { mesh: m, box: s, red, hp: 45, x, z }; s.barrel = red ? o : null; barrels.push(o);
+  const c = red ? 0xa81f12 : 0x2b4c66, m = new THREE.Mesh(PROP.Barrel_01.geo, red ? (PROP.Barrel_01.red ||= (() => { const q = mat({ tex: 'p:Barrel_01', metal: .5, rough: 1, color: 0xa08880 }); q.vertexColors = false; return q; })()) : (PROP.Barrel_01.dull ||= (() => { const q = mat({ tex: 'p:Barrel_01', metal: .5, rough: 1, color: 0x6a7078 }); q.vertexColors = false; return q; })())); m.castShadow = m.receiveShadow = true; m.position.set(x, 0, z); m.rotation.y = srand(0, 6); scene.add(m); const s = solid(x, .44, z, .54, .88, .54, c, 'metal'); const o = { mesh: m, box: s, red, hp: 45, x, z }; s.barrel = red ? o : null; barrels.push(o);
 }
 function lamp(x, z, ry) { B.steel.add(cylG(.09, .17, 11, 12), mtx(x, 5.5, z), 0x8f918f, .5); B.conc.add(cylG(.4, .45, .7, 16), mtx(x, .35, z), 0xffffff, .4); const m = mtx(x, 11, z, 0, ry, 0); B.steel.add(rbox(2.2, .1, .1, .01), m, 0x8f918f); for (const k of [-.8, 0, .8]) { B.dark.add(rbox(.55, .4, .22, .03), m.clone().multiply(mtx(k, .22, .1, .55, 0, 0)), 0x333333); B.lamp.add(rbox(.47, .32, .02, .01), m.clone().multiply(mtx(k, .165, .208, .55, 0, 0)), 0xfff0d0); } solid(x, .35, z, .8, .7, .8, 0x999999, 'concrete'); solid(x, 6, z, .3, 11, .3); }
 
@@ -120,10 +114,11 @@ function warehouse() { // x -46..-18, z -47..-25, doors on the south and east
   for (const x of [-44, -40.4]) { for (const y of [.15, 1.7, 3.2]) { B.wood.add(rbox(1.2, .06, 8, .01), mtx(x, y, -40), 0x9c8866, .8); } for (const z of [-44, -40, -36]) for (const s of [-.58, .58]) B.paint.add(rbox(.09, 4.2, .09, .01), mtx(x + s, 2.1, z), 0x2450a0); solid(x, 1.9, -40, 1.25, 3.8, 8, 0x6a5a48, 'wood'); for (let i = 0; i < 9; i++) { const y = [.18, 1.73, 3.23][i % 3], w = srand(.6, 1); B.wood.add(rbox(w, srand(.5, 1.0), srand(.7, 1.1), .01), mtx(x + srand(-.1, .1), y + .4, -43.3 + i * .85), 0xb79a70, .8); } }
 }
 function initMats() {
-  TEX.sign = { map: signTex() };
+  TEX.sign = { map: signTex() }; TEX.soot = { map: sootTex() };
   M = { paint: mat({ tex: 'paint', grime: .75, metal: .55, ns: .9 }), steel: mat({ tex: 'metal', grime: .5, metal: .85 }), dark: mat({ tex: 'gun', color: 0xffffff, metal: .25, rough: 1 }), conc: mat({ tex: 'concrete', grime: .8 }), wood: mat({ tex: 'wood', grime: .35 }), cloth: mat({ tex: 'cloth' }), rubber: mat({ tex: 'gun', metal: 0, rough: 1.2 }), glass: mat({ tex: null, color: 0xffffff, rough: .06, metal: .3, envMapIntensity: 1.6 }), plaster: mat({ tex: 'plaster', metal: 0 }), leaf: mat({ tex: null, rough: .85, metal: 0, side: THREE.DoubleSide }), lamp: mat({ tex: null, rough: .2, metal: 0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
-    wall: mat({ tex: 'plaster', metal: 0, kind: 'wall' }), stone: mat({ tex: 'stone', metal: 0, ns: 1 }), tile: mat({ tex: 'tile', metal: 0, ns: 1.2, side: THREE.DoubleSide }), gloss: mat({ tex: null, rough: .34, metal: 0, envMapIntensity: .9 }), iron: mat({ tex: null, rough: .5, metal: .4 }), sign: mat({ tex: 'sign', rough: .6, metal: 0 }), awn: mat({ tex: null, rough: .9, metal: 0, side: THREE.DoubleSide }), water: mat({ tex: null, rough: .05, metal: .1, envMapIntensity: 1.5, transparent: true, opacity: .82 }) };
-  M.wood.color.setScalar(1.7); M.wall.userData.u = { tBrick: { value: TEX.brick.map } };
+    soot: mat({ tex: 'soot', kind: 'decal', rough: 1, metal: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), brick: mat({ tex: 'brick', metal: 0 }), tin: mat({ tex: 'tin', metal: .5, grime: .6 }),
+    wall: mat({ tex: 'plaster', metal: 0, kind: 'wall', ns: 1.2 }), stone: mat({ tex: 'stone', metal: 0, ns: 1, grime: .7, color: 0xd8d4cc }), tile: mat({ tex: 'tile', metal: 0, ns: 1.2, side: THREE.DoubleSide }), gloss: mat({ tex: null, rough: .34, metal: 0, envMapIntensity: .9 }), iron: mat({ tex: null, rough: .5, metal: .4 }), sign: mat({ tex: 'sign', rough: .6, metal: 0 }), awn: mat({ tex: null, rough: .9, metal: 0, side: THREE.DoubleSide }), water: mat({ tex: null, rough: .05, metal: .1, envMapIntensity: 1.5, transparent: true, opacity: .82 }) };
+  M.wood.color.setScalar(1.7); M.wall.color.setRGB(1.28, 1.36, 1.42); M.tile.color.setScalar(.75); M.wall.userData.u = { tBrick: { value: TEX.brick.map } };
 }
 function buildWorld() {
   [['PORTLINE', 'WORLDWIDE CONTAINER SERVICE', '#e9e6dc'], ['NORDHAV', 'SHIPPING & LOGISTICS', '#f0ede4'], ['MERIDIA', 'OCEAN FREIGHT', '#e8d9a8'], ['KESTREL', 'INTERMODAL', '#dfe6ea']].forEach(a => LOGOS.push({ m: logoTex(...a), b: new Builder() }));
@@ -152,7 +147,7 @@ function buildWorld() {
   for (let i = 0; i < 34; i++) { const a = srand(0, 6.283), r = srand(130, 330); bx(srand(18, 50), srand(9, 34), srand(16, 40), Math.cos(a) * r, Math.sin(a) * r, [0x5a5650, 0x4c5258, 0x655a50][i % 3]); } for (const [x, z] of [[-190, 60], [-180, 75], [170, 120], [60, 220]]) F.dark.add(cylG(3, 4.5, 70, 14), mtx(x, 35, z), 0x7a6a62, .1);
   for (const [x, z] of [[100, 40], [112, 60], [96, 66]]) F.dark.add(cylG(9, 9, 13, 28), mtx(x, 6.5, z), 0x8f8c84, .1);
   scene.add(F.dark.mesh(M.dark, false, false));
-  for (const g of groups) if (B[g].P.length) scene.add(B[g].mesh(M[g], g !== 'lamp')); LOGOS.forEach(l => { if (l.b.P.length) { const m = l.b.mesh(l.m, false); m.renderOrder = 1; scene.add(m); } });
+  for (const g of groups) if (B[g].P.length) scene.add(B[g].mesh(M[g], g !== 'lamp' && g !== 'soot')); flushProps(); LOGOS.forEach(l => { if (l.b.P.length) { const m = l.b.mesh(l.m, false); m.renderOrder = 1; scene.add(m); } });
 
   // painted ground markings
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048; const x = cv.getContext('2d'), K = 2048 / 112; x.scale(K, K); x.translate(56, 56); x.lineWidth = .14; x.strokeStyle = '#c9971c'; x.fillStyle = '#d8d4c6';

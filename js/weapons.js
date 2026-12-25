@@ -101,5 +101,6 @@ async function buildWeapons(step) {
     const n = nadeModel(), g = new THREE.Group(), left = new THREE.Group(); g.add(n.g, left); g.visible = false; VM.root.add(g); VM.nade = { g, left, ...{ body: n.g, lever: n.lever, pin: n.pin } }; VM.nadeModel = n.g.clone(); VM.nadeModel.traverse(o => { o.castShadow = o.isMesh; });
     add(g, hand([0, -.002, 0], [0, .985, -.17], [1, 0, 0], .0300, .50, 1, [.040, -.030, .086], [.14, -.22, .38], { thumb: .042 })); await step(); add(left, hand([-.040, .046, .004], [.25, .30, -.92], [0, 1, 0], .0095, .2, -1, [-.098, .012, .062], [-.24, -.20, .32], { thumb: .030 })); await step();
   }
+  buildArmoury(mk); await step();
   VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
 }

@@ -1,10 +1,10 @@
 // Renderer, GPU-generated PBR textures, volumetric-cloud sky, materials and the post stack.
 let renderer, scene, camera, TEX = {}, noiseTex;
-const FOG_D = 0.0062;
+const FOG_D = 0.0019;
 const U = { giT: { value: null }, giO: { value: null }, giS: { value: null }, tNoise: { value: null }, tMark: { value: null }, tRefl: { value: null }, reflM: { value: null }, reflOn: { value: 1 }, time: { value: 0 } };
 const g3 = v => `vec3(${v.toArray().map(x => x.toFixed(4)).join()})`;
 const FOG_FN = () => `
-vec3 fogColor2(vec3 d){ float s=max(dot(d,${g3(SUN)}),0.); vec3 c=mix(vec3(.40,.46,.55),vec3(.66,.56,.50),pow(s,1.5)); return c + vec3(1.25,.62,.27)*(pow(s,7.)*.65+pow(s,40.)*.5); }`;
+vec3 fogColor2(vec3 d){ float s=max(dot(d,${g3(SUN)}),0.); vec3 c=mix(vec3(.50,.72,.95),vec3(.82,.88,.94),pow(s,2.)); return c + vec3(.5,.42,.28)*(pow(s,12.)*.4); }`;
 
 const NOISE = `
 float h21(vec2 p){ uvec2 q=uvec2(ivec2(p)); uint h=q.x*374761393u^q.y*668265263u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffffu)/16777215.; }
@@ -16,6 +16,8 @@ vec3 vor(vec2 p,float per){ vec2 i=floor(p),f=p-i; float a=9.,b=9.,id=0.; for(in
 `;
 // each surface: albedo a, height h (tile units), roughness r, metalness m, tint mask t
 const SURF = {
+  plaster: `float n=fbm(u*5.,5.,5), f=fbm(u*60.,60.,3); a=vec3(.86+.20*(n-.5)+.08*(f-.5)); h=f*.0012+n*.002; r=.9;`,
+  paving: `vec2 p=u*8.; float row=floor(p.y); p.x+=.5*mod(row,2.); vec2 c=floor(p),q=fract(p); c.x=mod(c.x,8.); float id=h21(c+3.), e=min(min(q.x,1.-q.x),min(q.y,1.-q.y)), gap=smoothstep(.045,.015,e), n=fbm(u*20.,20.,4); a=mix(vec3(.58,.47,.35),vec3(.72,.62,.48),id)*(.84+.32*n); a=mix(a,vec3(.36,.30,.23),gap); h=(1.-gap)*.004+n*.0012; r=.86;`,
   ground: `float big=fbm(u*6.,6.,5), mid=fbm(u*26.,26.,4); vec3 v=vor(u*170.,170.), v2=vor(u*75.,75.); float stone=smoothstep(.55,.15,v.x)*step(.35,v.z), s2=smoothstep(.5,.15,v2.x)*step(.6,v2.z);
     vec2 w=u+(vec2(fbm(u*8.,8.,4),fbm(u*8.+3.,8.,4))-.5)*.16; vec3 c=vor(w*3.,3.); float crack=smoothstep(.018,.0,c.y)*smoothstep(.42,.55,big+.06);
     a=mix(vec3(.105,.102,.098),vec3(.185,.178,.165),mid*.8+big*.3); a=mix(a,vec3(.27,.25,.23)*(.5+v.z),stone*.4); a=mix(a,vec3(.24,.23,.215)*(.5+v2.z*.8),s2*.45); a*=1.-.75*crack;
@@ -60,13 +62,13 @@ async function buildSky(onStep) {
   const m = fsq(`${FOG_FN()}
   float h3(vec3 p){ uvec3 q=uvec3(ivec3(p)+4000); uint h=q.x*374761393u^q.y*668265263u^q.z*2147483647u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffu)/65535.; }
   float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
-  float den(vec3 p,int o){ float a=.5,s=0.,w=n3(p*.35+11.); vec3 q=p; for(int i=0;i<o;i++){ s+=a*n3(q); q=q*2.13+3.1; a*=.5; } float hh=(p.y-3.)/1.5; float sh=smoothstep(0.,.2,hh)*smoothstep(1.,.35,hh); return clamp((s*.95+w*.34-.665)*4.2,0.,1.)*sh; }
+  float den(vec3 p,int o){ float a=.5,s=0.,w=n3(p*.35+11.); vec3 q=p; for(int i=0;i<o;i++){ s+=a*n3(q); q=q*2.13+3.1; a*=.5; } float hh=(p.y-3.)/1.5; float sh=smoothstep(0.,.2,hh)*smoothstep(1.,.35,hh); return clamp((s*.95+w*.34-.73)*4.2,0.,1.)*sh; }
   void main(){ float ph=(vUv.x-.5)*6.28318530718, th=(vUv.y-.5)*3.14159265; vec3 d=vec3(cos(ph)*cos(th),sin(th),sin(ph)*cos(th)); vec3 sun=${g3(SUN)};
     float y=max(d.y,0.), s=max(dot(d,sun),0.); vec3 hz=fogColor2(normalize(vec3(d.x,.08,d.z)));
-    vec3 col=mix(vec3(.11,.215,.43),vec3(.42,.52,.64),exp(-y*4.2)); col=mix(col,hz,exp(-y*8.5)); col+=vec3(1.,.55,.25)*(pow(s,10.)*.22+pow(s,90.)*.8);
+    vec3 col=mix(vec3(.05,.21,.62),vec3(.34,.60,.90),exp(-y*3.2)); col=mix(col,hz,exp(-y*8.5)); col+=vec3(1.,.85,.6)*(pow(s,10.)*.12+pow(s,90.)*.8);
     if(d.y>.015){ float t0=3./d.y,t1=4.5/d.y,dt=(t1-t0)/26.; float T=1.; vec3 L=vec3(0.); float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5); float ph2=mix(.55,2.6,pow(s,8.))+.35*s;
       for(int i=0;i<26;i++){ vec3 p=d*(t0+dt*(float(i)+j)); float x=den(p,5); if(x>.01){ float ls=0.; for(int k=1;k<4;k++) ls+=den(p+sun*float(k)*.24,3); float hh=(p.y-3.)/1.5;
-          vec3 c=vec3(1.75,1.08,.66)*exp(-ls*1.7)*ph2+mix(vec3(.22,.24,.31),vec3(.42,.47,.58),hh); float a=1.-exp(-x*min(dt,.5)*7.); L+=T*a*c; T*=1.-a; if(T<.02)break; } }
+          vec3 c=vec3(1.55,1.48,1.36)*exp(-ls*1.7)*ph2+mix(vec3(.42,.48,.58),vec3(.66,.74,.86),hh); float a=1.-exp(-x*min(dt,.5)*7.); L+=T*a*c; T*=1.-a; if(T<.02)break; } }
       float f=exp(-t0*.026); col=mix(col,L+col*T,f); }
     if(d.y<0.) col=mix(hz,vec3(.10,.095,.09),smoothstep(0.,-.12,d.y));
     gl_FragColor=vec4(col,1.); }`);
@@ -78,7 +80,7 @@ async function buildSky(onStep) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: rt.texture } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position.z=gl_Position.w*.99999; }',
-    fragmentShader: `uniform sampler2D t; varying vec3 d; void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5); vec3 c=textureLod(t,u,0.).rgb; float s=dot(n,${g3(SUN)}); float cl=smoothstep(1.6,.7,c.b); c+=vec3(26.,16.,8.)*smoothstep(.99985,.99995,s)*cl+vec3(2.2,1.2,.5)*pow(max(s,0.),1400.); gl_FragColor=vec4(c,1.); }` }));
+    fragmentShader: `uniform sampler2D t; varying vec3 d; void main(){ vec3 n=normalize(d); vec2 u=vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5); vec3 c=textureLod(t,u,0.).rgb; float s=dot(n,${g3(SUN)}); float cl=smoothstep(1.6,.7,c.b); c+=vec3(26.,24.,20.)*smoothstep(.99985,.99995,s)*cl+vec3(1.6,1.4,1.)*pow(max(s,0.),1400.); gl_FragColor=vec4(c,1.); }` }));
   dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
 }
 
@@ -183,13 +185,13 @@ const Post = {
       vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; vec3 a=c*(c+.0245786)-.000090537,b=c*(.983729*c+.4329510)+.238081; return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       vec3 tm(vec2 u){ return texture2D(t,u).rgb; }
-      void main(){ vec2 c=vUv-.5; float r2=dot(c,c); vec2 ca=c*r2*(.0045+damage*.03); vec3 col=vec3(tm(vUv+ca).r,tm(vUv).g,tm(vUv-ca).b);
+      void main(){ vec2 c=vUv-.5; float r2=dot(c,c); vec2 ca=c*r2*(.0008+damage*.03); vec3 col=vec3(tm(vUv+ca).r,tm(vUv).g,tm(vUv-ca).b);
         vec3 n4=(tm(vUv+vec2(px.x,0.))+tm(vUv-vec2(px.x,0.))+tm(vUv+vec2(0.,px.y))+tm(vUv-vec2(0.,px.y)))*.25; vec3 dt=col-n4; col=max(col+clamp(dt,-.12,.12)*.45,0.);
         float ao=texture2D(tAO,vUv).r; float l=dot(col,vec3(.3,.6,.1)); col*=mix(ao,1.,smoothstep(.8,3.,l)*.6);
         col+=texture2D(tB,vUv).rgb*.085+texture2D(tR,vUv).rgb*rayK*vec3(1.,.8,.58); col+=flash;
-        col=max(col-haze,0.); col=aces(col*expo); float g=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(g),col,1.10-hurt*.75); col=mix(col*vec3(.93,1.0,1.07),col*vec3(1.05,1.0,.94),smoothstep(.12,.75,g)); col=mix(col,col*col*(3.-2.*col),.38);
-        float vg=1.-smoothstep(.22,.95,length(c*vec2(mix(1.,aspect*.75,.5),1.))*(1.0+ads*.35)); col*=mix(.55,1.,vg); col=mix(col,vec3(.32,.0,.0)*(.35+g),clamp(damage*smoothstep(.12,.55,length(c))*1.2,0.,.85));
-        col=pow(max(col,0.),vec3(1./2.2)); col+=(h(gl_FragCoord.xy+fract(time)*91.)-.5)*.022; gl_FragColor=vec4(col,1.); }`,
+        col=max(col-haze,0.); col=aces(col*expo); float g=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(g),col,1.24-hurt*.7); col=mix(col*vec3(.98,1.0,1.03),col*vec3(1.02,1.0,.98),smoothstep(.12,.75,g)); col=mix(col,col*col*(3.-2.*col),.22);
+        float vg=1.-smoothstep(.22,.95,length(c*vec2(mix(1.,aspect*.75,.5),1.))*(1.0+ads*.35)); col*=mix(.84,1.,vg); col=mix(col,vec3(.32,.0,.0)*(.35+g),clamp(damage*smoothstep(.12,.55,length(c))*1.2,0.,.85));
+        col=pow(max(col,0.),vec3(1./2.2)); col+=(h(gl_FragCoord.xy+fract(time)*91.)-.5)*.008; gl_FragColor=vec4(col,1.); }`,
       { t: n(null), tAO: n(null), tB: n(null), tR: n(null), px: n(new THREE.Vector2()), time: n(0), rayK: n(0), damage: n(0), hurt: n(0), flash: n(0), ads: n(0), aspect: n(1), expo: n(1.5), haze: n(0) });
   },
   setQuality(name) {
@@ -207,7 +209,7 @@ const Post = {
   },
   render(time, hide) {
     const q = this.q, f = this.fr = (this.fr || 0) + 1, both = this.name === 'ultra' || f < 3; // shadows and reflections take turns: half the cost, no visible lag
-    renderer.shadowMap.needsUpdate = both || f % 2 === 0; if (q.refl && (both || f % 2)) Mirror.render(hide);
+    renderer.shadowMap.needsUpdate = both || f % 2 === 0; if (q.refl && MAP?.wet && (both || f % 2)) Mirror.render(hide);
     renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, camera);
     const nf = [camera.near, camera.far], D = this.rt.depthTexture, ty = Math.tan(camera.fov * Math.PI / 360);
     if (q.ao) {
@@ -220,10 +222,10 @@ const Post = {
     let rk = 0; const o = this.mOut.uniforms;
     if (q.rays) {
       const f = camera.getWorldDirection(v3()).dot(SUN); if (f > .1) {
-        const s = SUN.clone().multiplyScalar(500).add(camera.position).project(camera), u = this.mRay.uniforms; u.sun.value.set(s.x * .5 + .5, s.y * .5 + .5); u.tD.value = D; u.t.value = this.rt.texture; u.pass.value = 0; drawQuad(this.mRay, this.ray); u.t.value = this.ray.texture; u.pass.value = 1; drawQuad(this.mRay, this.ray2); rk = .62 * smooth(.1, .6, f);
+        const s = SUN.clone().multiplyScalar(500).add(camera.position).project(camera), u = this.mRay.uniforms; u.sun.value.set(s.x * .5 + .5, s.y * .5 + .5); u.tD.value = D; u.t.value = this.rt.texture; u.pass.value = 0; drawQuad(this.mRay, this.ray); u.t.value = this.ray.texture; u.pass.value = 1; drawQuad(this.mRay, this.ray2); rk = .14 * smooth(.1, .6, f);
       }
     }
     o.t.value = this.rt.texture; o.tAO.value = q.ao ? this.ao.texture : this.white; o.tB.value = src; o.tR.value = rk ? this.ray2.texture : this.black; o.rayK.value = rk; o.px.value.set(1 / this.W, 1 / this.H); o.time.value = time;
-    o.damage.value = this.damage; o.hurt.value = this.hurt; o.flash.value = this.flash; o.ads.value = this.ads; o.aspect.value = camera.aspect; const mn = Game.state === 'menu'; o.expo.value = mn ? 1.12 : 1.5; o.haze.value = mn ? .05 : 0; if (mn) o.rayK.value *= .55; drawQuad(this.mOut, null);
+    o.damage.value = this.damage; o.hurt.value = this.hurt; o.flash.value = this.flash; o.ads.value = this.ads; o.aspect.value = camera.aspect; const mn = Game.state === 'menu'; o.expo.value = 1.12; drawQuad(this.mOut, null);
   }
 };

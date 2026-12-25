@@ -1,6 +1,6 @@
 // The port: containers, warehouse, crane, props, colliders, baked bounce light, navigation grid.
 const HALF = 52, boxes = [], barrels = []; let M = {}, sun, ground, B = {};
-const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp'];
+const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp', 'plaster', 'leaf'];
 
 function solid(cx, cy, cz, sx, sy, sz, color = 0x777777, mat = 'metal', extra) {
   const c = new THREE.Color(color), b = { x0: cx - sx / 2, x1: cx + sx / 2, y0: cy - sy / 2, y1: cy + sy / 2, z0: cz - sz / 2, z1: cz + sz / 2, r: c.r, g: c.g, b: c.b, mat, ...extra }; boxes.push(b); return b;
@@ -119,9 +119,10 @@ function warehouse() { // x -46..-18, z -47..-25, doors on the south and east
   for (const x of [-39, -25]) for (const z of [-40, -31]) { B.dark.add(rbox(1.5, .08, .22, .02), mtx(x, 5.6, z), 0x333333); B.lamp.add(rbox(1.4, .03, .16, .01), mtx(x, 5.55, z), 0xfff4e0); B.dark.add(cylG(.01, .01, 1.9, 5), mtx(x, 6.55, z), 0x222222); }
   for (const x of [-44, -40.4]) { for (const y of [.15, 1.7, 3.2]) { B.wood.add(rbox(1.2, .06, 8, .01), mtx(x, y, -40), 0x9c8866, .8); } for (const z of [-44, -40, -36]) for (const s of [-.58, .58]) B.paint.add(rbox(.09, 4.2, .09, .01), mtx(x + s, 2.1, z), 0x2450a0); solid(x, 1.9, -40, 1.25, 3.8, 8, 0x6a5a48, 'wood'); for (let i = 0; i < 9; i++) { const y = [.18, 1.73, 3.23][i % 3], w = srand(.6, 1); B.wood.add(rbox(w, srand(.5, 1.0), srand(.7, 1.1), .01), mtx(x + srand(-.1, .1), y + .4, -43.3 + i * .85), 0xb79a70, .8); } }
 }
+function initMats() {
+  M = { paint: mat({ tex: 'paint', grime: .75, metal: .55, ns: .9 }), steel: mat({ tex: 'metal', grime: .5, metal: .85 }), dark: mat({ tex: 'gun', color: 0xffffff, metal: .25, rough: 1 }), conc: mat({ tex: 'concrete', grime: .8 }), wood: mat({ tex: 'wood', grime: .35 }), cloth: mat({ tex: 'cloth' }), rubber: mat({ tex: 'gun', metal: 0, rough: 1.2 }), glass: mat({ tex: null, color: 0xffffff, rough: .06, metal: .3, envMapIntensity: 1.6 }), plaster: mat({ tex: 'plaster', metal: 0 }), leaf: mat({ tex: null, rough: .85, metal: 0, side: THREE.DoubleSide }), lamp: mat({ tex: null, rough: .2, metal: 0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }) };
+}
 function buildWorld() {
-  M = { paint: mat({ tex: 'paint', grime: .75, metal: .55, ns: .9 }), steel: mat({ tex: 'metal', grime: .5, metal: .85 }), dark: mat({ tex: 'gun', color: 0xffffff, metal: .25, rough: 1 }), conc: mat({ tex: 'concrete', grime: .8 }), wood: mat({ tex: 'wood', grime: .35 }), cloth: mat({ tex: 'cloth' }), rubber: mat({ tex: 'gun', metal: 0, rough: 1.2 }), glass: mat({ tex: null, color: 0xffffff, rough: .06, metal: .3, envMapIntensity: 1.6 }), lamp: mat({ tex: null, rough: .2, metal: 0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }) };
-  groups.forEach(g => B[g] = new Builder());
   [['PORTLINE', 'WORLDWIDE CONTAINER SERVICE', '#e9e6dc'], ['NORDHAV', 'SHIPPING & LOGISTICS', '#f0ede4'], ['MERIDIA', 'OCEAN FREIGHT', '#e8d9a8'], ['KESTREL', 'INTERMODAL', '#dfe6ea']].forEach(a => LOGOS.push({ m: logoTex(...a), b: new Builder() }));
   const c = container; // the yard, laid out by hand: [x, z, axis, length, stack]
   [[15.5, 17, 'x', 12.2, 2], [29, 17, 'x', 12.2, 3], [13, 24, 'x', 6.1, 1], [24, 24.5, 'x', 12.2, 2], [41, 22, 'z', 12.2, 2], [12.5, 32, 'z', 12.2, 2], [22, 32.5, 'x', 12.2, 1], [22, 35.2, 'x', 12.2, 2], [35.5, 33, 'x', 6.1, 1], [35, 41, 'x', 12.2, 2], [17, 43.5, 'x', 6.1, 1], [47, 38, 'z', 12.2, 3],
@@ -148,7 +149,7 @@ function buildWorld() {
   for (let i = 0; i < 34; i++) { const a = srand(0, 6.283), r = srand(130, 330); bx(srand(18, 50), srand(9, 34), srand(16, 40), Math.cos(a) * r, Math.sin(a) * r, [0x5a5650, 0x4c5258, 0x655a50][i % 3]); } for (const [x, z] of [[-190, 60], [-180, 75], [170, 120], [60, 220]]) F.dark.add(cylG(3, 4.5, 70, 14), mtx(x, 35, z), 0x7a6a62, .1);
   for (const [x, z] of [[100, 40], [112, 60], [96, 66]]) F.dark.add(cylG(9, 9, 13, 28), mtx(x, 6.5, z), 0x8f8c84, .1);
   scene.add(F.dark.mesh(M.dark, false, false));
-  for (const g of groups) scene.add(B[g].mesh(M[g], g !== 'lamp')); LOGOS.forEach(l => { if (l.b.P.length) { const m = l.b.mesh(l.m, false); m.renderOrder = 1; scene.add(m); } });
+  for (const g of groups) if (B[g].P.length) scene.add(B[g].mesh(M[g], g !== 'lamp')); LOGOS.forEach(l => { if (l.b.P.length) { const m = l.b.mesh(l.m, false); m.renderOrder = 1; scene.add(m); } });
 
   // painted ground markings
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048; const x = cv.getContext('2d'), K = 2048 / 112; x.scale(K, K); x.translate(56, 56); x.lineWidth = .14; x.strokeStyle = '#c9971c'; x.fillStyle = '#d8d4c6';
@@ -159,8 +160,7 @@ function buildWorld() {
   const gg = new THREE.PlaneGeometry(700, 700, 1, 1).rotateX(-Math.PI / 2), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, gg.attributes.position.getX(i) / 4, gg.attributes.position.getZ(i) / 4);
   const gm = mat({ tex: 'ground', kind: 'ground', ns: .7 }); gm.vertexColors = false; ground = new THREE.Mesh(gg, gm); ground.receiveShadow = true; scene.add(ground);
 
-  sun = new THREE.DirectionalLight(SUN_COL, 5.2); window.sun = sun; sun.position.copy(SUN).multiplyScalar(120); sun.castShadow = true; const s = sun.shadow.camera; s.left = -70; s.right = 70; s.top = 52; s.bottom = -52; s.near = 10; s.far = 230; sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; scene.add(sun, sun.target);
-  for (const x of [-39, -25]) { const p = new THREE.PointLight(0xffe6c4, 130, 22, 2); p.position.set(x, 5.2, -36); scene.add(p); }
+  MAPS.port.lights = [[-39, 5.2, -36], [-25, 5.2, -36]];
 }
 
 /* ---------- baked sky visibility + one sun bounce in a 3D probe grid ---------- */
@@ -171,7 +171,7 @@ async function bakeGI(step) {
   for (let k = 0; k < N; k++) {
     for (let j = 0; j < NY; j++) for (let i = 0; i < N; i++) {
       const x = ox + (i + .5) * S, y = Math.max(.12, oy + (j + .5) * SY), z = ox + (k + .5) * S, q = i + N * (j + NY * k); if (inside(x, y, z)) continue; ok[q] = 1; let vis = 0, r = 0, g = 0, b = 0;
-      const bounce = (d, w) => { const h = rayWorld(x, y, z, d[0], d[1], d[2], 40); if (!h) return false; const nl = Math.max(0, h.nx * SUN.x + h.ny * SUN.y + h.nz * SUN.z), c = h.box ? [h.box.r, h.box.g, h.box.b] : [.13, .125, .12]; let l = .10; if (nl > 0) { const p = h.p; if (!rayWorld(p.x + h.nx * .03, p.y + h.ny * .03, p.z + h.nz * .03, SUN.x, SUN.y, SUN.z, 70, true)) l += nl * 2.6; } r += c[0] * l * w; g += c[1] * l * .78 * w; b += c[2] * l * .58 * w; return true; };
+      const bounce = (d, w) => { const h = rayWorld(x, y, z, d[0], d[1], d[2], 40); if (!h) return false; const nl = Math.max(0, h.nx * SUN.x + h.ny * SUN.y + h.nz * SUN.z), c = h.box ? [h.box.r, h.box.g, h.box.b] : MAP.gr; let l = .10; if (nl > 0) { const p = h.p; if (!rayWorld(p.x + h.nx * .03, p.y + h.ny * .03, p.z + h.nz * .03, SUN.x, SUN.y, SUN.z, 70, true)) l += nl * 2.6; } r += c[0] * l * w; g += c[1] * l * .93 * w; b += c[2] * l * .82 * w; return true; };
       for (const d of up) if (!bounce(d, 1)) vis++; for (const d of dn) bounce(d, 1); D[q * 4] = r / 24; D[q * 4 + 1] = g / 24; D[q * 4 + 2] = b / 24; D[q * 4 + 3] = vis / 14;
     } if (k % 5 === 0) await step(k / N);
   }
@@ -183,7 +183,7 @@ async function bakeGI(step) {
 const NG = 104, nav = new Uint8Array(NG * NG), navI = (x, z) => clamp(Math.floor(x + HALF), 0, NG - 1) + NG * clamp(Math.floor(z + HALF), 0, NG - 1), navP = i => v3(i % NG - HALF + .5, 0, Math.floor(i / NG) - HALF + .5);
 function buildNav() {
   nav.fill(0); for (const b of boxes) { if (b.off || b.y0 > 1.7 || b.y1 < .3) continue; const r = .42; for (let z = Math.max(0, Math.floor(b.z0 - r + HALF)); z <= Math.min(NG - 1, b.z1 + r + HALF); z++) for (let x = Math.max(0, Math.floor(b.x0 - r + HALF)); x <= Math.min(NG - 1, b.x1 + r + HALF); x++) { const cx = x - HALF + .5, cz = z - HALF + .5; if (cx > b.x0 - r && cx < b.x1 + r && cz > b.z0 - r && cz < b.z1 + r) nav[x + NG * z] = 1; } }
-  const s = navI(0, 44), q = [s], seen = new Uint8Array(NG * NG); seen[s] = 1; while (q.length) { const c = q.pop(); for (const d of [1, -1, NG, -NG]) { const n = c + d; if (n >= 0 && n < NG * NG && !seen[n] && !nav[n]) { seen[n] = 1; q.push(n); } } } for (let i = 0; i < nav.length; i++) if (!seen[i]) nav[i] = 1; // drop unreachable pockets
+  const s = navI(...MAP.seed), q = [s], seen = new Uint8Array(NG * NG); seen[s] = 1; while (q.length) { const c = q.pop(); for (const d of [1, -1, NG, -NG]) { const n = c + d; if (n >= 0 && n < NG * NG && !seen[n] && !nav[n]) { seen[n] = 1; q.push(n); } } } for (let i = 0; i < nav.length; i++) if (!seen[i]) nav[i] = 1; // drop unreachable pockets
 }
 function freeCell(p) { let i = navI(p.x, p.z); if (!nav[i]) return i; for (let r = 1; r < 6; r++) for (let a = 0; a < 16; a++) { i = navI(p.x + Math.cos(a * .393) * r, p.z + Math.sin(a * .393) * r); if (!nav[i]) return i; } return i; }
 const _g = new Float32Array(NG * NG), _from = new Int32Array(NG * NG);

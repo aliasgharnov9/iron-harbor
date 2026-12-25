@@ -42,9 +42,9 @@ function soldierGeometry(heavy) {
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return g;
 }
 const ETYPES = {
-  rifleman: { hp: 100, speed: 3.6, burst: [3, 6], rate: .115, dmg: 7, acc: 1, range: [9, 26], score: 100, cam: [0x6d6d52, 0x454a38, 0x958a68], gear: 0xffffff },
-  rusher: { hp: 85, speed: 5.4, burst: [4, 8], rate: .085, dmg: 5, acc: 1.5, range: [4, 12], score: 120, cam: [0x565b63, 0x373b42, 0x82868a], gear: 0xb0b4c0 },
-  heavy: { hp: 340, speed: 2.3, burst: [10, 18], rate: .095, dmg: 7, acc: 1.35, range: [7, 20], score: 300, cam: [0x4b4741, 0x2c2a28, 0x74604a], gear: 0x9a8a78, heavy: true },
+  rifleman: { hp: 100, speed: 3.6, burst: [3, 6], rate: .115, dmg: 7, acc: 1, range: [9, 26], score: 100, cam: [0xd0402c, 0x8a2218, 0xf07a52], gear: 0xffffff },
+  rusher: { hp: 85, speed: 5.4, burst: [4, 8], rate: .085, dmg: 5, acc: 1.5, range: [4, 12], score: 120, cam: [0xe89a1c, 0xa85e10, 0xffd060], gear: 0xb0b4c0 },
+  heavy: { hp: 340, speed: 2.3, burst: [10, 18], rate: .095, dmg: 7, acc: 1.35, range: [7, 20], score: 300, cam: [0x8a3fb0, 0x54206e, 0xc07ae0], gear: 0x9a8a78, heavy: true },
 };
 const EG = {}; async function buildEnemies(step) { EG.std = soldierGeometry(false); await step(); EG.heavy = soldierGeometry(true); await step(); for (const k in ETYPES) ETYPES[k].mat = bodyMat(ETYPES[k].cam, ETYPES[k].gear); }
 
@@ -57,15 +57,21 @@ const STICKS = [['shL', 'shR'], ['hiL', 'hiR'], ['shL', 'hiL'], ['shR', 'hiR'], 
 for (const [a, b, d] of [['top', 'shL', .3], ['top', 'shR', .3], ['hiL', 'anL', .5], ['hiR', 'anR', .5], ['shL', 'wrL', .25], ['shR', 'wrR', .25], ['knL', 'knR', .15], ['elL', 'hiL', .16], ['elR', 'hiR', .16], ['elL', 'elR', .34], ['anL', 'anR', .13], ['shL', 'knL', .5], ['shR', 'knR', .5]]) STICKS.push([a, b, d, 1]);
 const RADJ = { top: .11, neck: .1, shL: .1, shR: .1, spine: .13, pelvis: .13, hiL: .11, hiR: .11 };
 
+// A bright line around every enemy, about three pixels wide at any distance. Walls still hide it.
+const Hull = {
+  mat: null, colors: { red: [3, .12, .10], yellow: [2.6, 2.1, .05], purple: [1.9, .15, 3] },
+  init() { const m = this.mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz-=normalize(transformedNormal)*clamp(-mvPosition.z*.0078/projectionMatrix[1][1],.004,.07); gl_Position=projectionMatrix*mvPosition; vec4 bk=projectionMatrix*(mvPosition-vec4(0.,0.,.35,0.)); gl_Position.z=bk.z/bk.w*gl_Position.w;'); }; this.set(store.get('line', 'red')); },
+  set(k) { if (!this.colors[k]) k = 'red'; this.name = k; this.mat.color.setRGB(...this.colors[k]); }
+};
 class Enemy {
   constructor(heavy) {
     this.root = new THREE.Group(); scene.add(this.root); this.bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); const g = heavy ? EG.heavy : EG.std; this.heavy = heavy;
     this.mesh = new THREE.SkinnedMesh(g, ETYPES.rifleman.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.bones.forEach(b => this.mesh.add(b)); const inv = BONES.map(([a]) => new THREE.Matrix4().makeTranslation(...BIND[a].map(x => -x)));
-    this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.root.add(this.mesh); this.gun = VM.simpleRifle.clone(); this.gun.scale.setScalar(1.12); this.root.add(this.gun);
+    this.mesh.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4()); this.root.add(this.mesh); this.hull = new THREE.SkinnedMesh(g, Hull.mat); this.hull.frustumCulled = false; this.hull.bind(this.mesh.skeleton, new THREE.Matrix4()); this.root.add(this.hull); this.gun = VM.simpleRifle.clone(); this.gun.scale.setScalar(1.12); this.root.add(this.gun);
     this.j = {}; for (const k of J) this.j[k] = v3(); this.w = {}; for (const k of J) this.w[k] = v3(); this.alive = false; this.used = false; this.root.visible = false;
   }
   spawn(type, p) {
-    const T = this.T = ETYPES[type]; this.type = type; this.mesh.material = T.mat; this.hp = T.hp * (1 + (Game.wave - 1) * .04); this.pos = p.clone(); this.yaw = Math.random() * 6.28; this.used = this.alive = true; this.root.visible = true; this.root.scale.setScalar(type === 'heavy' ? 1.08 : rand(.97, 1.03));
+    const T = this.T = ETYPES[type]; this.type = type; this.hull.visible = true; this.mesh.material = T.mat; this.hp = T.hp * (1 + (Game.wave - 1) * .04); this.pos = p.clone(); this.yaw = Math.random() * 6.28; this.used = this.alive = true; this.root.visible = true; this.root.scale.setScalar(type === 'heavy' ? 1.08 : rand(.97, 1.03));
     Object.assign(this, { ph: rand(0, 6), spd: 0, vx: 0, vz: 0, crouch: 0, wantCrouch: 0, aim: 0, pitch: 0, path: null, pi: 0, state: 'move', t: rand(0, .4), fire: 0, burst: 0, seen: 0, lastSeen: 9, recoil: 0, hurt: 0, rag: null, dead: 0, step: 0, los: false, losT: rand(0, .2), flash: 0, stag: 0 });
     this.gun.visible = true; this.gun.position.set(0, 0, 0); this.gun.scale.setScalar(1.12); this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0);
   }
@@ -98,7 +104,7 @@ class Enemy {
 
   /* ---- ragdoll ---- */
   die(dir, force, head) {
-    this.alive = false; this.dead = 0; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
+    this.alive = false; this.hull.visible = false; this.dead = 0; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
     const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * 1.2 + rand(-.5, .5), 1.6, dir.z * 1.2 + rand(-.5, .5)); r.gw = rand(-3, 3); r.acc = 0; this.ragStep(.016);
   }
   ragStep(dt) {

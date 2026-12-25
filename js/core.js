@@ -15,8 +15,8 @@ const srand = (a = 0, b = 1) => { // seeded: the map is the same every time
 const mtx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) =>
   new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), v3(s, s, s));
 
-const SUN = v3(-0.72, 0.40, -0.57).normalize(); // direction towards the sun
-const SUN_COL = new THREE.Color(1.0, 0.70, 0.43);
+const SUN = v3(-0.46, 0.68, -0.57).normalize(); // direction towards the sun
+const SUN_COL = new THREE.Color(1.0, 0.93, 0.80);
 
 /* ---------- merged geometry builder ---------- */
 class Builder {

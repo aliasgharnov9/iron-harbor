@@ -31,12 +31,13 @@ const Voice = {
   flush() { if (!this.pack.length) return; const p = this.pack; this.pack = []; Net.link?.voice?.({ n: ++this.seq, t: this.to === 'team' && Game.mode === 'tdm' ? Player.team : -1, p }); },
   /* ---- the others ---- */
   take(id, a) { // untrusted: checked before it reaches the decoder
-    const p = Net.peers.get(id), c = Audio3.ctx; if (!p || !c || !window.AudioDecoder || this.muted.has(id) || !a || typeof a.n !== 'number' || !Array.isArray(a.p) || a.p.length > 12 || a.p.some(x => typeof x !== 'string' || x.length > 900) || (typeof a.t === 'number' && a.t >= 0 && a.t !== Player.team)) return;
+    const p = Net.peers.get(id), c = Audio3.ctx; if (!p || !c || !window.AudioDecoder || this.muted.has(id) || !a || typeof a.n !== 'number' || !Array.isArray(a.p) || a.p.length > 12 || a.p.some(x => typeof x !== 'string' || x.length > 900) || (typeof a.t === 'number' && a.t >= 0 && a.t !== Player.team && !(Radio.on > 0))) return;
     let E = this.ears.get(id); if (!E) { const g = c.createGain(); g.gain.value = this.vol; g.connect(this.bus(c)); E = { g, n: 0, at: 0, last: 0, ts: 0, bad: 0 }; this.ears.set(id, E); } if (a.n <= E.n && E.n - a.n < 500) return; E.n = a.n; // the same message can arrive over two relays
     if (!E.dec || E.dec.state === 'closed') { if (E.bad > 5) return; E.dec = new AudioDecoder({ output: d => this.speak(E, d), error: () => { E.bad++; } }); E.dec.configure({ codec: 'opus', sampleRate: VRATE, numberOfChannels: 1 }); }
-    E.last = performance.now(); try { for (const x of a.p) { E.dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: E.ts, duration: 20000, data: unb64(x) })); E.ts += 20000; } } catch { E.bad++; }
+    E.g.gain.value = this.vol; const tap = typeof a.t === 'number' && a.t >= 0 && a.t !== Player.team; if (tap !== !!E.tap) { E.tap = tap; E.g.disconnect(); E.g.connect(tap ? this.radio(c) : this.bus(c)); } E.last = performance.now(); try { for (const x of a.p) { E.dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: E.ts, duration: 20000, data: unb64(x) })); E.ts += 20000; } } catch { E.bad++; }
   },
   bus(c) { if (this.out_) return this.out_; const k = c.createDynamicsCompressor(); k.threshold.value = -26; k.ratio.value = 4; const g = c.createGain(); g.gain.value = 1.7; k.connect(g).connect(c.destination); return this.out_ = k; },
+  radio(c) { if (this.rad) return this.rad; const a = c.createBiquadFilter(), b = c.createBiquadFilter(), w = c.createWaveShaper(), k = new Float32Array(257); a.type = 'highpass'; a.frequency.value = 480; b.type = 'lowpass'; b.frequency.value = 2900; for (let i = 0; i < 257; i++) k[i] = Math.tanh((i / 128 - 1) * 3.2) * .7; w.curve = k; a.connect(b).connect(w).connect(this.bus(c)); return this.rad = a; }, // a captured radio sounds thin and rough
   speak(E, d) {
     const c = Audio3.ctx, b = c.createBuffer(1, d.numberOfFrames, d.sampleRate); d.copyTo(b.getChannelData(0), { planeIndex: 0, format: 'f32-planar' }); d.close(); const now = c.currentTime; if (E.at < now) E.at = now + .14; if (E.at > now + .7) return; // a little waiting time evens out the network
     const s = c.createBufferSource(); s.buffer = b; s.connect(E.g); s.start(E.at); E.at += b.duration; E.heard = (E.heard || 0) + 1;
@@ -56,14 +57,14 @@ const Voice = {
   },
   show() {
     const can = this.can(), t = this.busy ? 'Waiting for the microphone' : this.mic ? 'Turn voice chat off' : 'Turn voice chat on'; $('von').textContent = $('von2').textContent = t; for (const b of [$('von'), $('von2')]) b.classList.toggle('lit', this.mic); document.body.classList.toggle('voice', can && Net.on); $('tmic').classList.toggle('lit', this.talking); $('tmic').classList.toggle('off', !this.mic);
-    $('vtip').textContent = !this.mic ? 'Press V to talk to your friends' : this.mode === 'hold' ? 'Hold V to talk' : ''; $('vtip').hidden = !$('vtip').textContent || this.said;
+    $('vtip').textContent = !this.mic ? `Press ${Keys.label('KeyV')} to talk to your friends` : this.mode === 'hold' ? `Hold ${Keys.label('KeyV')} to talk` : ''; $('vtip').hidden = !$('vtip').textContent || this.said;
   },
   press(on) { if (!Net.on || !this.can()) return; if (on && !this.mic) { this.start(); return; } if (on) { this.said = true; } this.held = on; this.show(); },
   bind() {
     this.mode = store.get('vmode', 'hold') === 'open' ? 'open' : 'hold'; this.to = store.get('vto', 'all') === 'team' ? 'team' : 'all'; this.vol = +store.get('vvol', 1);
     for (const i of ['von', 'von2']) $(i).onclick = () => { Audio3.init(); this.mic ? this.stop() : this.start(); };
     const sel = (i, k) => { $(i).value = this[k]; $(i).onchange = e => { this[k] = e.target.value; store.set('v' + k, this[k]); this.show(); }; }; sel('vmode', 'mode'); sel('vto', 'to'); $('vvol').value = this.vol; $('vvol').oninput = e => { this.vol = +e.target.value; store.set('vvol', this.vol); for (const E of this.ears.values()) E.g.gain.value = this.vol; };
-    const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName); addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !typing(e)) this.press(true); }); addEventListener('keyup', e => { if (e.code === 'KeyV') this.press(false); }); addEventListener('blur', () => this.press(false));
+    addEventListener('keyup', e => { if (Keys.of(e.code) === 'KeyV') this.press(false); }); addEventListener('blur', () => this.press(false));
     const m = $('tmic'), up = e => { e.stopPropagation(); this.press(false); }; m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { m.setPointerCapture(e.pointerId); } catch { } this.press(true); }); m.addEventListener('pointerup', up); m.addEventListener('pointercancel', up); this.show();
   }
 };

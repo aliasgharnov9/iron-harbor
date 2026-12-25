@@ -1,0 +1,44 @@
+// Buttons the player can choose: keys and mouse buttons on a PC, places and sizes of the buttons on a phone.
+// The game only ever asks for the standard key; Keys.of() turns the key that was really pressed into the standard one.
+const ACTIONS = [['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'], ['Space', 'Jump'], ['KeyC', 'Crouch'], ['ShiftLeft', 'Walk silently'], ['Mouse0', 'Fire'], ['Mouse2', 'Aim'], ['KeyR', 'Reload'], ['Digit1', 'Main gun'], ['Digit2', 'Pistol'], ['KeyQ', 'Last gun'], ['KeyG', 'Grenade'], ['KeyF', 'Inspect gun'], ['KeyT', 'Use captured radio'], ['KeyV', 'Talk to friends'], ['KeyB', 'Buy menu'], ['Tab', 'Scoreboard']];
+const Keys = {
+  map: {}, wait: null, crouch: 'hold', aim: 'hold',
+  load() { let m = {}; try { m = JSON.parse(store.get('keys', '{}')) || {}; } catch { } const used = new Set(); for (const [k] of ACTIONS) { const c = typeof m[k] === 'string' && m[k].length < 24 ? m[k] : k; this.map[k] = used.has(c) ? '' : c; used.add(c); } this.back(); this.crouch = store.get('kcrouch', 'hold'); this.aim = store.get('kaim', 'hold'); },
+  back() { this.rev = {}; for (const k in this.map) if (this.map[k]) this.rev[this.map[k]] = k; },
+  of(c) { return this.rev[c] || (c in this.map || (c === 'ShiftRight' && this.map.ShiftLeft !== 'ShiftLeft') ? '' : c); },
+  label(k) { const c = this.map[k] ?? k; if (!c) return 'None'; const n = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps Lock', Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse side 1', Mouse4: 'Mouse side 2', WheelUp: 'Wheel up', WheelDown: 'Wheel down', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Backquote: '`' }[c]; return n || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num '); },
+  set(k, c) { const o = Object.keys(this.map).find(x => x !== k && this.map[x] === c); if (o) this.map[o] = this.map[k]; this.map[k] = c; this.save(); return o; }, // a key that is taken swaps places
+  save() { this.back(); store.set('keys', JSON.stringify(this.map)); this.tips(); this.draw(); },
+  tips() { $('btip').textContent = `Press ${this.label('KeyB')} to buy`; Voice.show(); Radio.hud(true); },
+  take(c) { const k = this.wait; this.wait = null; if (!k) return; if (/^(Control|Meta|F\d)/.test(c)) { $('knote').textContent = 'The browser needs that key for itself (Ctrl and W would close the game). Choose another one.'; return this.draw(); } if (c === 'Escape') { $('knote').textContent = 'Nothing was changed.'; return this.draw(); } const o = this.set(k, c), n = x => ACTIONS.find(a => a[0] === x)[1]; $('knote').textContent = `${n(k)} is now ${this.label(k)}.` + (o ? ` ${n(o)} moved to ${this.label(o)}.` : ''); },
+  draw() {
+    $('klist').replaceChildren(...ACTIONS.map(([k, n]) => { const b = document.createElement('button'), s = document.createElement('span'), v = document.createElement('b'); s.textContent = n; v.textContent = this.wait === k ? 'Press a key' : this.label(k); b.className = this.wait === k ? 'on' : ''; b.dataset.k = k; b.append(s, v); b.onclick = () => { if (performance.now() - (this.quiet || 0) < 250) return; this.wait = k; $('knote').textContent = 'Press any key or mouse button, or Esc to cancel.'; this.draw(); $('klist').querySelector('.on')?.focus(); }; return b; }));
+  },
+  bind() {
+    this.load(); this.draw(); this.tips(); const eat = (e, c) => { if (!this.wait) return; if (!$('settings').contains(e.target) && !c.startsWith('Mouse') && document.body.dataset.sheet !== 'settings') { this.wait = null; return; } e.preventDefault(); e.stopImmediatePropagation(); if (c.startsWith('Mouse')) this.quiet = performance.now(); this.take(c); };
+    addEventListener('keydown', e => eat(e, e.code), true); addEventListener('mousedown', e => eat(e, 'Mouse' + e.button), true); addEventListener('wheel', e => eat(e, e.deltaY < 0 ? 'WheelUp' : 'WheelDown'), { capture: true, passive: false }); addEventListener('auxclick', e => { if (performance.now() - (this.quiet || 0) < 600) e.preventDefault(); }, true);
+    $('kreset').onclick = () => { for (const [k] of ACTIONS) this.map[k] = k; this.save(); $('knote').textContent = 'All buttons are back to standard.'; }; for (const [i, f] of [['kcrouch', 'crouch'], ['kaim', 'aim']]) { $(i).value = this[f]; if (!$(i).value) $(i).value = this[f] = 'hold'; $(i).onchange = e => { this[f] = e.target.value; store.set(i, this[f]); }; }
+  }
+};
+
+/* ---------- phone: move and resize every button ---------- */
+const Pad = {
+  ids: ['stick', 'tfire', 'tfire2', 'tads', 'tjump', 'tcrouch', 'trel', 'tnade', 'tradio', 'tmic', 'slots'], set: {}, on: false, cur: null, alpha: 1,
+  load() { let m = {}; try { m = JSON.parse(store.get('pad', '{}')) || {}; } catch { } this.set = {}; for (const i of this.ids) { const p = m[i]; if (p && [p.x, p.y, p.s].every(Number.isFinite)) this.set[i] = { x: clamp(p.x), y: clamp(p.y), s: clamp(p.s, .6, 1.8) }; } this.alpha = clamp(+store.get('padA', 1) || 1, .3, 1); },
+  apply() { // places are kept as a share of the screen, so they fit another phone or a resized window
+    const T = $('touch'); T.style.setProperty('--pa', this.alpha); for (const i of this.ids) { const e = $(i); e.style.translate = e.style.scale = ''; } if (!Object.keys(this.set).length || getComputedStyle(T).display === 'none') return;
+    for (const i in this.set) { const e = $(i), p = this.set[i], t = e.style.transform; if (i === 'stick') e.style.transform = ''; const r = e.getBoundingClientRect(); if (i === 'stick') e.style.transform = t; if (!r.width) { continue; } const w = r.width * p.s / 2 + 4, h = r.height * p.s / 2 + 4; e.style.translate = `${clamp(p.x * innerWidth, w, innerWidth - w) - r.left - r.width / 2}px ${clamp(p.y * innerHeight, h, innerHeight - h) - r.top - r.height / 2}px`; e.style.scale = p.s; }
+  },
+  save() { store.set('pad', JSON.stringify(this.set)); store.set('padA', this.alpha); },
+  edit(on) { this.on = on; document.body.classList.toggle('pad', on); Input.release?.(); if (on) { this.back = document.body.dataset.sheet; delete document.body.dataset.sheet; this.pick('tfire'); } else { this.save(); if (this.back) document.body.dataset.sheet = this.back; } this.apply(); },
+  mid(i) { const r = $(i).getBoundingClientRect(); return { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight, s: this.set[i]?.s || 1 }; },
+  pick(i) { this.cur = i; for (const k of this.ids) $(k).classList.toggle('pick', k === i); $('padsize').value = this.set[i]?.s || 1; },
+  bind() {
+    this.load(); const T = $('touch'); let id = null, ox = 0, oy = 0; $('padedit').onclick = () => this.edit(true); $('paddone').onclick = () => this.edit(false); $('padreset').onclick = () => { this.set = {}; this.alpha = 1; $('padalpha').value = 1; this.apply(); this.pick(this.cur || 'tfire'); }; $('padalpha').value = this.alpha;
+    $('padsize').oninput = e => { const i = this.cur; if (!i) return; this.set[i] = { ...(this.set[i] || this.mid(i)), s: +e.target.value }; this.apply(); }; $('padalpha').oninput = e => { this.alpha = +e.target.value; this.apply(); };
+    const own = e => { if (this.on && !e.target.closest('#padbar')) { e.preventDefault(); e.stopImmediatePropagation(); return true; } };
+    addEventListener('pointerdown', e => { if (!own(e)) return; let best = null, bd = 1e9; for (const i of this.ids) { const r = $(i).getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)), f = d > 60 ? 1e9 : d * 4 + Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); if (f < bd) { bd = f; best = i; } } if (!best) return; this.pick(best); $('padbar').classList.add('dim'); const m = this.mid(best); id = e.pointerId; ox = m.x * innerWidth - e.clientX; oy = m.y * innerHeight - e.clientY; }, true);
+    addEventListener('pointermove', e => { if (!own(e) || e.pointerId !== id) return; this.set[this.cur] = { x: clamp((e.clientX + ox) / innerWidth), y: clamp((e.clientY + oy) / innerHeight), s: this.set[this.cur]?.s || 1 }; this.apply(); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (own(e)) { id = null; $('padbar').classList.remove('dim'); } }, true);
+    addEventListener('resize', () => this.apply()); const mo = new MutationObserver(() => requestAnimationFrame(() => this.apply())); mo.observe(document.body, { attributes: true, attributeFilter: ['data-state', 'data-mode', 'data-buy', 'class'] }); mo.observe(T, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true }); // a button that was hidden gets its place when it appears this.apply();
+  }
+};

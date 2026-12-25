@@ -61,8 +61,12 @@ const cylG = (r1, r2, h, n = 16, open = false) => new THREE.CylinderGeometry(r1,
 const tubeZ = (r1, r2, len, n = 18) => cylG(r1, r2, len, n).rotateX(Math.PI / 2); // cylinder along Z
 function prof(pts, w, bevel = 0.0015) { // side profile [z,y] extruded across X
   const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
-  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(w - 2 * bevel, 1e-4), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, bevelOffset: -bevel });
-  g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(-Math.PI / 2); return g;
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(w - 2 * bevel, 1e-4), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: bevel >= .005 ? 5 : 2, bevelOffset: -bevel });
+  g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(-Math.PI / 2); return bevel >= .005 ? soften(g) : g;
+}
+function soften(g, c = .72) { // round shoulders shade smoothly, real corners stay sharp
+  if (g.index) g = g.toNonIndexed(); const P = g.attributes.position, N = g.attributes.normal, M = new Map(), key = i => `${Math.round(P.getX(i) * 2e4)},${Math.round(P.getY(i) * 2e4)},${Math.round(P.getZ(i) * 2e4)}`, K = []; for (let i = 0; i < P.count; i++) { const k = K[i] = key(i); (M.get(k) || M.set(k, []).get(k)).push([N.getX(i), N.getY(i), N.getZ(i)]); }
+  for (let i = 0; i < P.count; i++) { const n = [N.getX(i), N.getY(i), N.getZ(i)], s = [0, 0, 0]; for (const q of M.get(K[i])) if (q[0] * n[0] + q[1] * n[1] + q[2] * n[2] > c) { s[0] += q[0]; s[1] += q[1]; s[2] += q[2]; } const l = Math.hypot(...s) || 1; (g.userData.n ||= new Float32Array(P.count * 3)).set([s[0] / l, s[1] / l, s[2] / l], i * 3); } N.array.set(g.userData.n); g.userData = {}; return g;
 }
 function corr(L, H, dep = 0.036, per = 0.28) { // corrugated steel sheet, faces +Z, centred
   const xs = [], n = Math.max(1, Math.round(L / per)), q = L / n;

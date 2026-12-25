@@ -88,11 +88,12 @@ const Net = {
     else if (e[1] === 'h' && e[2] === this.id && e[3] === this.life && Player.alive && this.safe <= 0 && this.overT <= 0) { this.by = { id, name: p.name, part: num(e[5], 0, 2) | 0, dir: D(6) }; Player.hurt(num(e[4], 0, 260), p.r.pos); this.by = null; this.send(true); }
     else if (e[1] === 'g') p.r.recoil = 1, Game.addNade(v3(num(e[2], -52, 52), num(e[3], 0, 30), num(e[4], -52, 52)), v3(num(e[5], -40, 40), num(e[6], -40, 40), num(e[7], -40, 40)), false);
     else if (e[1] === 'b') { const b = barrels[e[2] | 0]; if (b && b.red && !b.gone) { b.fuse = .001; b.own = false; } }
+    else if (e[1] === 'r') { if (Game.mode === 'tdm') Radio.heard(p.r.team); }
     else if (e[1] === 'k') { if (p.r.alive) p.r.die(D(4), e[3] === 2 ? 9 : 4, e[3] === 1); Game.drop(p.r.pos); this.killed(e[2], id, p.name, e[3]); }
   },
   killed(killer, victimId, victim, part) {
     const mine = killer === this.id && victimId !== this.id, who = mine ? this.name : this.peers.get(killer)?.name; const kt = mine ? Player.team : this.peers.get(killer)?.r.team; const own = !who || killer === victimId, us = Game.mode === 'tdm' ? kt === Player.team : mine; Medal.row(own ? '' : who, victim, part === 2 ? 'nade' : mine ? Player.cur : this.peers.get(killer)?.r.wpn, ['', 'head', 'blast'][part], mine || victimId === this.id, us);
-    if (mine && this.overT <= 0) { buzz(25); Medal.kill(['', 'head', 'blast'][part]); this.k++; Team.pay(TDM.kill + (part === 1 ? TDM.head : 0)); hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
+    if (mine && this.overT <= 0) { Radio.take(); buzz(25); Medal.kill(['', 'head', 'blast'][part]); this.k++; Team.pay(TDM.kill + (part === 1 ? TDM.head : 0)); hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
   },
   died() { const b = this.by, part = b ? b.part : 2, d = b ? b.dir : v3(0, 0, 1); this.d++; Team.pay(TDM.death); this.push('k', b ? b.id : this.id, part, d.x, d.y, d.z); this.resp = PVP.respawn; this.killed(b ? b.id : this.id, this.id, this.name, part); banner(b ? 'Killed by ' + b.name : 'You blew yourself up', (b ? Medal.report(b.name, part === 2 ? 'nade' : this.peers.get(b.id)?.r.wpn, this.peers.get(b.id)?.dealt) : '') + 'Back in ' + PVP.respawn + ' seconds'); this.send(true); },
   spawn() {
@@ -100,7 +101,7 @@ const Net = {
     let best = v3(0, 0, 44), bs = -1; const R = [...this.peers.values()].filter(p => p.r.alive).map(p => p.r); for (let i = 0; i < 50; i++) { const q = v3(rand(-49, 49), 0, rand(-49, 49)), n = navI(q.x, q.z); if (nav[n]) continue; const c = navP(n); let s = R.length ? Math.min(45, ...R.map(r => r.pos.distanceTo(c))) : rand(1, 30); for (const r of R) if (losClear(v3(c.x, 1.6, c.z), v3(r.pos.x, 1.6, r.pos.z))) s -= 18; if (s > bs) { bs = s; best = c; } }
     Player.reset(); Player.pos.copy(best); Player.yaw = Math.atan2(best.x, best.z); this.life++; this.safe = 1.5; this.resp = 0; this.pend.clear(); Post.damage = Post.hurt = 0; hudHealth(); hudMoney();
   },
-  newMatch(m) { this.m = m; this.k = this.d = 0; this.overT = 0; this.lost = [0, 0]; if (Game.state !== 'menu') { Player.fresh(); this.spawn(); if (Game.mode === 'tdm') Team.phase(); else banner('New match', 'First to ' + PVP.limit + ' kills wins'); } this.board(); },
+  newMatch(m) { Radio.reset(); this.m = m; this.k = this.d = 0; this.overT = 0; this.lost = [0, 0]; if (Game.state !== 'menu') { Player.fresh(); this.spawn(); if (Game.mode === 'tdm') Team.phase(); else banner('New match', 'First to ' + PVP.limit + ' kills wins'); } this.board(); },
   say(t, mine, side) { const d = document.createElement('div'); d.textContent = t; d.className = mine ? 'mine' : side || ''; $('feed').prepend(d); while ($('feed').children.length > 5) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 5000); },
   board() {
     const tdm = Game.mode === 'tdm', S = [...this.lost]; const L = [{ n: this.name, k: this.k, d: this.d, me: 1, t: Player.team }]; for (const p of this.peers.values()) L.push({ t: p.r.team, n: p.name, k: p.m === this.m ? p.k : 0, d: p.m === this.m ? p.d : 0 }); L.sort((a, b) => b.k - a.k || a.d - b.d); const key = JSON.stringify(L); if (key !== this.bk) { this.bk = key; $('board').replaceChildren(...L.map(x => { const r = document.createElement('div'); r.className = (x.me ? 'me ' : '') + (tdm ? x.t === Player.team ? 'us' : 'them' : ''); for (const v of [x.n, x.k, x.d]) { const s = document.createElement('span'); s.textContent = v; r.append(s); } return r; })); } $('alone').hidden = L.length > 1;

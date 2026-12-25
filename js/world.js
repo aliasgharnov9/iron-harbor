@@ -171,10 +171,21 @@ async function bakeGI(step) {
   const phone = coarse(), S = phone ? 2 : 1.5, SY = phone ? 1.8 : 1.4, N = phone ? 57 : 76, NY = phone ? 7 : 9, ox = -57, oy = -.3, D = new Float32Array(N * N * NY * 4), ok = new Uint8Array(N * N * NY), up = [], dn = [];
   for (let i = 0; i < 14; i++) { const y = Math.sqrt((i + .5) / 14), a = i * 2.39996, r = Math.sqrt(1 - y * y); up.push([Math.cos(a) * r, y, Math.sin(a) * r]); } for (let i = 0; i < 10; i++) { const y = -.85 + i * .13, a = i * 2.39996, r = Math.sqrt(1 - y * y); dn.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
   const near = boxes.filter(b => !b.barrel), inside = (x, y, z) => near.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
+  // the same test as rayWorld, but on a flat list of numbers: this runs hundreds of thousands of times
+  const L = boxes.filter(b => !b.off), nb = L.length, F = new Float64Array(nb * 6); L.forEach((b, i) => F.set([b.x0, b.x1, b.y0, b.y1, b.z0, b.z1], i * 6)); let hb = -1, ha = 0;
+  const cast = (ox, oy, oz, dx, dy, dz, max, any) => {
+    let best = max; hb = -1; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+    for (let e = 0, o = 0; e < nb; e++, o += 6) {
+      let a = (F[o] - ox) * ix, c = (F[o + 1] - ox) * ix, n = a < c ? a : c, f = a < c ? c : a, k = 0; if (f < 0 || n > best) continue;
+      a = (F[o + 4] - oz) * iz; c = (F[o + 5] - oz) * iz; let m = a < c ? a : c, g = a < c ? c : a; if (m > n) { n = m; k = 2; } if (g < f) f = g; if (n > f) continue;
+      a = (F[o + 2] - oy) * iy; c = (F[o + 3] - oy) * iy; m = a < c ? a : c; g = a < c ? c : a; if (m > n) { n = m; k = 1; } if (g < f) f = g;
+      if (n <= f && n > 0 && n < best) { best = n; hb = e; ha = k; if (any) return best; }
+    } return best;
+  };
   for (let k = 0; k < N; k++) {
     for (let j = 0; j < NY; j++) for (let i = 0; i < N; i++) {
       const x = ox + (i + .5) * S, y = Math.max(.12, oy + (j + .5) * SY), z = ox + (k + .5) * S, q = i + N * (j + NY * k); if (inside(x, y, z)) continue; ok[q] = 1; let vis = 0, r = 0, g = 0, b = 0;
-      const bounce = (d, w) => { const h = rayWorld(x, y, z, d[0], d[1], d[2], 40); if (!h) return false; const nl = Math.max(0, h.nx * SUN.x + h.ny * SUN.y + h.nz * SUN.z), c = h.box ? [h.box.r, h.box.g, h.box.b] : MAP.gr; let l = .10; if (nl > 0) { const p = h.p; if (!rayWorld(p.x + h.nx * .03, p.y + h.ny * .03, p.z + h.nz * .03, SUN.x, SUN.y, SUN.z, 70, true)) l += nl * 2.6; } r += c[0] * l * w; g += c[1] * l * .93 * w; b += c[2] * l * .82 * w; return true; };
+      const bounce = (d, w) => { let t = cast(x, y, z, d[0], d[1], d[2], 40), B = hb < 0 ? null : L[hb], ax = ha; if (d[1] < 0 && -y / d[1] < t) { t = -y / d[1]; B = null; ax = 1; } else if (!B) return false; const s = -Math.sign(d[ax]), nx = ax === 0 ? s : 0, ny = ax === 1 ? s : 0, nz = ax === 2 ? s : 0, nl = Math.max(0, nx * SUN.x + ny * SUN.y + nz * SUN.z), c = B ? [B.r, B.g, B.b] : MAP.gr; let l = .10; if (nl > 0) { cast(x + d[0] * t + nx * .03, y + d[1] * t + ny * .03, z + d[2] * t + nz * .03, SUN.x, SUN.y, SUN.z, 70, true); if (hb < 0) l += nl * 2.6; } r += c[0] * l * w; g += c[1] * l * .93 * w; b += c[2] * l * .82 * w; return true; };
       for (const d of up) if (!bounce(d, 1)) vis++; for (const d of dn) bounce(d, 1); D[q * 4] = r / 24; D[q * 4 + 1] = g / 24; D[q * 4 + 2] = b / 24; D[q * 4 + 3] = vis / 14;
     } if (k % 5 === 0) await step(k / N);
   }

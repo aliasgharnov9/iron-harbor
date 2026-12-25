@@ -6,9 +6,9 @@ const WEAPONS = {
 };
 const GMAT = {}; let bodyMats = {};
 function initGunMats() {
-  GMAT.metal = mat({ tex: 'gun', metal: .88, rough: .62, ns: .5 }); GMAT.poly = mat({ tex: 'gun', metal: 0, rough: .92, ns: 1.1 }); GMAT.steel = mat({ tex: 'gun', metal: 1, rough: .38, ns: .35 }); GMAT.glass = new THREE.MeshStandardMaterial({ color: 0x335566, roughness: .02, metalness: .2, transparent: true, opacity: .10, envMapIntensity: 1.5, depthWrite: false });
+  GMAT.metal = mat({ tex: 'gun', kind: 'gun', metal: .9, rough: .52, ns: .5, envMapIntensity: 1.5 }); GMAT.metal.color.setScalar(2.1); GMAT.poly = mat({ tex: 'gun', kind: 'gunpoly', metal: 0, rough: .92, ns: 1.1 }); GMAT.steel = mat({ tex: 'gun', kind: 'gun', metal: 1, rough: .36, ns: .35, envMapIntensity: 1.5 }); GMAT.steel.color.setScalar(1.7); GMAT.wood = mat({ tex: 'gun', kind: 'gunwood', metal: 0, rough: .5, ns: .4, envMapIntensity: 1.2 }); GMAT.glass = new THREE.MeshStandardMaterial({ color: 0x335566, roughness: .02, metalness: .2, transparent: true, opacity: .10, envMapIntensity: 1.5, depthWrite: false });
 }
-const mkGun = () => ({ metal: new Builder(), poly: new Builder(), steel: new Builder() });
+const mkGun = () => ({ metal: new Builder(), poly: new Builder(), steel: new Builder(), wood: new Builder() });
 function finish(b, parent) { for (const k in b) if (b[k].P.length) { const m = b[k].mesh(GMAT[k]); parent.add(m); } return parent; }
 const BLK = 0x2b2c2f, POL = 0x1c1c1e, TAN = 0x4f4a40, STL = 0x8d8f94;
 function rail(b, z0, z1, y, w = .0205) { const n = Math.floor(Math.abs(z1 - z0) / .01); b.add(rbox(w * .72, .005, Math.abs(z1 - z0), .001), mtx(0, y, (z0 + z1) / 2), BLK, 6); for (let i = 0; i < n; i++) b.add(prof([[-.0026, 0], [.0026, 0], [.0022, .0045], [-.0022, .0045]], w, .0006), mtx(0, y + .002, Math.min(z0, z1) + .005 + i * .01), BLK, 6); }

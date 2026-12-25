@@ -35,7 +35,7 @@ async function openLink(code, create, cb) {
   const take = (o, direct) => {
     if (closed || !o || typeof o.i !== 'string' || !/^[a-z0-5]{12}$/.test(o.i) || o.i === id || (direct && direct !== o.i)) return; if (gone.has(o.i)) return; if (o.bye) { gone.add(o.i); return drop(o.i); } let p = peers.get(o.i);
     if (!p) { if (peers.size >= PVP.max - 1) { if (performance.now() - born < 5000) { closed = true; shut(); cb.end('That room is full'); } return; } p = { q: 0, tries: 0, up: false }; peers.set(o.i, p); firstPeer(); lastRelay = 0; if (id < o.i) p.timer = setTimeout(() => dial(o.i, p), 300); }
-    p.seen = performance.now(); if (o.d && o.to === id) signal(o.i, p, o).catch(() => { }); if (o.s && typeof o.q === 'number' && o.q > p.q) { p.q = o.q; cb.state(o.i, o.s); }
+    p.seen = performance.now(); if (o.d && o.to === id) signal(o.i, p, o).catch(() => { }); if (o.s && typeof o.q === 'number' && o.q > p.q) { p.q = o.q; cb.state(o.i, o.s); } if (o.a) cb.voice?.(o.i, o.a);
   };
   // direct links: the relay carries one offer and one answer, each with all its network addresses inside
   const make = (i, p) => { p.pc?.close(); p.up = false; const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); pc.onconnectionstatechange = () => { if (p.pc === pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) p.up = false; }; return pc; };
@@ -56,6 +56,7 @@ async function openLink(code, create, cb) {
       const o = { q: ++q, s }; let far = 0, text = ''; for (const p of peers.values()) if (p.up && p.dc.readyState === 'open') { if (p.dc.bufferedAmount < 40000) p.dc.send(text ||= JSON.stringify({ i: id, ...o })); } else far++;
       if ((now && far) || t - lastRelay >= (far ? 75 : peers.size ? 1200 : 500)) { lastRelay = t; post(o).catch(() => { }); }
     },
+    voice(a) { if (closed) return; let far = 0, text = ''; for (const p of peers.values()) if (p.up && p.dc.readyState === 'open') { if (p.dc.bufferedAmount < 40000) p.dc.send(text ||= JSON.stringify({ i: id, a })); } else far++; if (far) post({ a }).catch(() => { }); },
     close() { if (closed) return; closed = true; bye(); post({ bye: 1 }).catch(() => { }).finally(() => setTimeout(shut, 250)); }
   };
   try { await wait(up, 15000, 'Could not reach the online service. Check your internet connection and try again'); if (!create) { await Promise.race([met, new Promise(ok => setTimeout(ok, 5000))]); link.empty = !peers.size; } if (closed) throw new Error('That room is full'); } catch (e) { closed = true; shut(); throw e; } return link;

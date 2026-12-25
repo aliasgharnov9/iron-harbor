@@ -1,7 +1,7 @@
 // Renderer, GPU-generated PBR textures, volumetric-cloud sky, materials and the post stack.
 let renderer, scene, camera, TEX = {}, noiseTex;
 const FOG_D = 0.0058; // smoke and dust hang in the streets
-const U = { giT: { value: null }, giO: { value: null }, giS: { value: null }, tNoise: { value: null }, tMark: { value: null }, tRefl: { value: null }, reflM: { value: null }, reflOn: { value: 1 }, time: { value: 0 } };
+const U = { tWood: { value: null }, tSteel: { value: null }, giT: { value: null }, giO: { value: null }, giS: { value: null }, tNoise: { value: null }, tMark: { value: null }, tRefl: { value: null }, reflM: { value: null }, reflOn: { value: 1 }, time: { value: 0 } };
 const g3 = v => `vec3(${v.toArray().map(x => x.toFixed(4)).join()})`;
 const FOG_FN = () => `
 vec3 fogColor2(vec3 d){ float s=max(dot(d,${g3(SUN)}),0.); return mix(vec3(.40,.40,.395),vec3(.70,.655,.58),pow(s,3.)); }`;
@@ -99,7 +99,7 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u || {});
     let f = s.fragmentShader, v = s.vertexShader;
-    f = f.replace('#include <common>', '#include <common>\n' + GI_PARS + (kind === 'ground' ? 'uniform sampler2D tRefl; uniform sampler2D tMark; uniform mat4 reflM; uniform float reflOn; float puddle=0.;\n' : ''));
+    f = f.replace('#include <common>', '#include <common>\n' + GI_PARS + (kind.startsWith('gun') ? 'uniform sampler2D tWood; uniform sampler2D tSteel;\n' : '') + (kind === 'ground' ? 'uniform sampler2D tRefl; uniform sampler2D tMark; uniform mat4 reflM; uniform float reflOn; float puddle=0.;\n' : ''));
     f = f.replace('#include <map_fragment>', `vec3 wPos=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
       #ifdef USE_MAP
         vec4 tx=texture2D(map,vMapUv); diffuseColor.rgb*=tx.rgb;
@@ -113,9 +113,11 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
     if (grime) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { float q=texture2D(tNoise,vec2(wPos.x+wPos.z,wPos.y*.35)*.11).r, q2=texture2D(tNoise,(wPos.xz+wPos.y)*.03).g; float lo=smoothstep(1.1,0.,wPos.y+q*1.2-.6); diffuseColor.rgb*=mix(1.,.45,lo*${grime.toFixed(2)}); diffuseColor.rgb*=mix(1.,.62+.65*q2,${grime.toFixed(2)}); roughnessFactor=mix(roughnessFactor,.35+.4*q,.4*smoothstep(.42,.6,q)); }`);
     if (kind === 'gun' || kind === 'gunpoly' || kind === 'gunwood') { // worn edges, smudges and grain: 'round' is how sharply the surface bends, so it finds the edges by itself
-      f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        { float round=length(fwidth(normalize(vNormal)))/max(length(fwidth(vViewPosition)),1e-6), edge=smoothstep(150.,420.,round); vec4 z=texture2D(tNoise,vMapUv*.55), z2=texture2D(tNoise,vMapUv*2.3+.4); float wear=edge*smoothstep(.40,.62,z.r*.6+z2.g*.45);
-          ${kind === 'gun' ? 'diffuseColor.rgb*=.85+.5*(z2.r-.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.43,.46),clamp(wear*.55+edge*.02,0.,1.)); roughnessFactor=clamp(roughnessFactor+(z.g-.5)*.45-wear*.15,.16,1.);' : kind === 'gunpoly' ? 'diffuseColor.rgb*=.9+.35*(z.r-.3); diffuseColor.rgb+=edge*.035+wear*diffuseColor.rgb*.8; roughnessFactor=clamp(roughnessFactor*.82+(z.g-.5)*.3,.3,1.);' : `vec2 w=vMapUv; float bend=texture2D(tNoise,w*vec2(.10,.5)).r, ring=sin((w.y*26.+bend*15.+w.x*.8)*3.1)*.5+.5, fine=texture2D(tNoise,vec2(w.x*.35,w.y*6.)).b; diffuseColor.rgb*=mix(.46,1.18,ring*.55+fine*.55); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.27,.15),wear*.55); roughnessFactor=mix(.30,.52,fine)+wear*.25;`} }`);
+      f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        { float round=length(fwidth(normalize(vNormal)))/max(length(fwidth(vViewPosition)),1e-6), edge=smoothstep(150.,420.,round); vec4 z=texture2D(tNoise,vMapUv*.55), z2=texture2D(tNoise,vMapUv*2.3+.4); float wear=edge*smoothstep(.36,.60,z.r*.6+z2.g*.45);
+          ${kind === 'gunwood' ? `vec3 wd=texture2D(tWood,vMapUv.yx*vec2(.9,2.6)+vec2(.13,.3)).rgb; diffuseColor.rgb=wd*(.55+.7*z.g)*vec3(.92,.80,.70); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.18,.10),wear*.5); diffuseColor.rgb*=mix(.55,1.,smoothstep(.25,.5,z2.r)); roughnessFactor=mix(.62,.36,wd.r)+wear*.2;`
+          : `vec3 st=texture2D(tSteel,vMapUv.yx*vec2(1.25,3.1)).rgb*2.-1., s2=texture2D(tSteel,vMapUv*vec2(2.9,1.1)+.37).rgb*2.-1.; float gr=smoothstep(.44,.66,z.r*.6+z2.r*.5);
+          ${kind === 'gun' ? 'diffuseColor.rgb*=clamp(1.+st.r*.75+s2.r*.35,.35,2.2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.49,.47),clamp(wear*.8+edge*.05+smoothstep(.45,.9,st.r+s2.r*.5)*.25,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.062,.045),gr*.45); roughnessFactor=clamp(roughnessFactor+st.g*.28+s2.g*.14+gr*.28-wear*.2,.2,1.); metalnessFactor*=1.-gr*.5;' : 'diffuseColor.rgb*=clamp(1.+st.r*.35,.5,1.6); diffuseColor.rgb+=edge*.03+wear*.10; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.13,.095),gr*.30); roughnessFactor=clamp(.62+st.g*.22+gr*.25,.35,1.);'}`} }`);
     }
     if (kind === 'ground') {
       f = f.replace('#include <map_fragment>', '').replace('vec4 tx=texture2D(map,vMapUv); diffuseColor.rgb*=tx.rgb;', `
@@ -149,7 +151,8 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
         float dirt=k2.g; diffuseColor.rgb*=.72+.55*dirt; float fd=clamp(1.-length(vViewPosition)*.11,0.,1.); float wv=(sin(vBind.x*2400.)*sin(vBind.y*2400.)+sin(vBind.z*2400.)*sin(vBind.y*2400.))*fd*vMat.z; diffuseColor.rgb*=1.+.14*wv;`);
       f = f.replace('#include <normal_fragment_maps>', `{ vec3 gp=vec3(tri(tNoise,vBind*7.,bn).b-.5,tri(tNoise,vBind*7.+.31,bn).b-.5,tri(tNoise,vBind*7.+.67,bn).b-.5); normal=normalize(normal+gp*.9*vMat.z); }`);
     }
-    if (kind === 'soldier') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    if (kind === 'arm') { f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { vec4 d1=texture2D(tNoise,vMapUv*9.), d2=texture2D(tNoise,vMapUv*31.); float w=sin(vMapUv.x*2600.)*sin(vMapUv.y*2600.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1)))*vec3(1.08,1.02,.86),.6); diffuseColor.rgb*=.50+.50*d1.g+.30*(d2.b-.4)+.07*w; }').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 q=vec3(texture2D(tNoise,vMapUv*26.).b-.5,texture2D(tNoise,vMapUv*26.+.37).b-.5,0.); normal=normalize(normal+q*.55); }'); }
+    if (kind === 'soldier' || kind === 'arm') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float nv=saturate(dot(normal,normalize(vViewPosition))); vec3 wn=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(.17+.22*pow(1.-nv,3.)*(.6+.4*wn.y)); }`); // a little sky light on cloth edges, so nobody melts into a dark wall
     s.fragmentShader = f; s.vertexShader = v;
   };
@@ -209,18 +212,19 @@ const Post = {
     this.mDown = fsq('uniform sampler2D t; uniform vec2 px; uniform float first; vec3 s(float x,float y){ vec3 c=min(texture2D(t,vUv+vec2(x,y)*px).rgb,vec3(30.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.8,2.4,l)/(1.+l*.12);} return c; } void main(){ vec3 c=s(0.,0.)*.125+(s(-2.,-2.)+s(2.,-2.)+s(-2.,2.)+s(2.,2.))*.03125+(s(0.,2.)+s(0.,-2.)+s(2.,0.)+s(-2.,0.))*.0625+(s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))*.125; gl_FragColor=vec4(c,1.); }', { t: n(null), px: n(new THREE.Vector2()), first: n(0) });
     this.mUp = fsq('uniform sampler2D t,t2; uniform vec2 px; vec3 s(float x,float y){ return texture2D(t,vUv+vec2(x,y)*px).rgb; } void main(){ vec3 c=s(0.,0.)*4.+(s(1.,0.)+s(-1.,0.)+s(0.,1.)+s(0.,-1.))*2.+s(1.,1.)+s(-1.,1.)+s(1.,-1.)+s(-1.,-1.); gl_FragColor=vec4(c/16.*.85+texture2D(t2,vUv).rgb,1.); }', { t: n(null), t2: n(null), px: n(new THREE.Vector2()) });
     this.mRay = fsq('uniform sampler2D t,tD; uniform vec2 sun; uniform float pass; void main(){ vec2 d=(sun-vUv); d*=min(1.,.75/max(length(d),1e-3)); float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 s=vec3(0.); float w=1.; for(int i=0;i<20;i++){ float k=(float(i)+ig)/20.; vec2 q=vUv+d*k*(pass>.5?.12:1.); if(pass>.5) s+=texture2D(t,q).rgb/20.; else { float sky=step(.9999,texture2D(tD,q).x)*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.); s+=min(texture2D(t,q).rgb,vec3(5.))*sky*smoothstep(.55,.0,length(q-sun))*(1.-k*.7)/20.; } } gl_FragColor=vec4(s,1.); }', { t: n(null), tD: n(null), sun: n(new THREE.Vector2()), pass: n(0) });
-    this.mOut = fsq(`uniform sampler2D t,tAO,tB,tR; uniform vec2 px; uniform float time,rayK,damage,hurt,flash,ads,aspect,expo,haze;
+    this.mOut = fsq(`uniform sampler2D t,tAO,tB,tR; uniform vec2 px; uniform float time,rayK,damage,hurt,flash,ads,aspect,expo,haze; uniform sampler2D tD; uniform vec2 nf;
       vec3 aces(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; vec3 a=c*(c+.0245786)-.000090537,b=c*(.983729*c+.4329510)+.238081; return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       vec3 tm(vec2 u){ return texture2D(t,u).rgb; }
       void main(){ vec2 c=vUv-.5; float r2=dot(c,c); vec2 ca=c*r2*(.0008+damage*.03); vec3 col=vec3(tm(vUv+ca).r,tm(vUv).g,tm(vUv-ca).b);
-        vec3 n4=(tm(vUv+vec2(px.x,0.))+tm(vUv-vec2(px.x,0.))+tm(vUv+vec2(0.,px.y))+tm(vUv-vec2(0.,px.y)))*.25; vec3 dt=col-n4; col=max(col+clamp(dt,-.12,.12)*.45,0.);
+        float near=0.; if(ads>.05){ float d=texture2D(tD,vUv).x,z=nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); near=ads*smoothstep(.27,.09,z); if(near>.02){ vec3 s=col; float w=1.; for(int i=0;i<14;i++){ float k=float(i)+.5,a=k*2.39996,r=sqrt(k/14.)*near*11.; vec2 q=vUv+vec2(cos(a),sin(a))*r*px; float e=texture2D(tD,q).x; float v=smoothstep(.55,.30,nf.x*nf.y/(nf.y-e*(nf.y-nf.x))); s+=tm(q)*v; w+=v; } col=s/w; } }
+        vec3 n4=(tm(vUv+vec2(px.x,0.))+tm(vUv-vec2(px.x,0.))+tm(vUv+vec2(0.,px.y))+tm(vUv-vec2(0.,px.y)))*.25; vec3 dt=col-n4; col=max(col+clamp(dt,-.12,.12)*.45*(1.-min(near*8.,1.)),0.);
         float ao=texture2D(tAO,vUv).r; float l=dot(col,vec3(.3,.6,.1)); col*=mix(ao,1.,smoothstep(.8,3.,l)*.6);
         col+=texture2D(tB,vUv).rgb*.085+texture2D(tR,vUv).rgb*rayK*vec3(1.,.8,.58); col+=flash;
         col=max(col-haze,0.); col=aces(col*expo); float g=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(g),col,.96-hurt*.6); col=mix(col*vec3(.94,1.0,1.02),col*vec3(1.04,1.0,.93),smoothstep(.05,.6,g)); col=mix(col,col*col*(3.-2.*col),.30);
         float vg=1.-smoothstep(.22,.95,length(c*vec2(mix(1.,aspect*.75,.5),1.))*(1.0+ads*.35)); col*=mix(.70,1.,vg); col=mix(col,vec3(.32,.0,.0)*(.35+g),clamp(damage*smoothstep(.12,.55,length(c))*1.2,0.,.85));
         col=pow(max(col,0.),vec3(1./2.2)); col+=(h(gl_FragCoord.xy+fract(time)*91.)-.5)*.016; gl_FragColor=vec4(col,1.); }`,
-      { t: n(null), tAO: n(null), tB: n(null), tR: n(null), px: n(new THREE.Vector2()), time: n(0), rayK: n(0), damage: n(0), hurt: n(0), flash: n(0), ads: n(0), aspect: n(1), expo: n(1.5), haze: n(0) });
+      { t: n(null), tAO: n(null), tB: n(null), tR: n(null), px: n(new THREE.Vector2()), time: n(0), rayK: n(0), damage: n(0), hurt: n(0), flash: n(0), ads: n(0), aspect: n(1), expo: n(1.5), haze: n(0), tD: n(null), nf: n(new THREE.Vector2()) });
   },
   setQuality(name) {
     const q = this.q = QUALITY[name]; this.name = name; this.dyn = 1; U.reflOn.value = q.refl ? 1 : 0;
@@ -257,7 +261,7 @@ const Post = {
       }
     }
     o.t.value = pic; o.tAO.value = q.ao && !q.taa ? this.ao.texture : this.white; o.tB.value = src; o.tR.value = rk ? this.ray2.texture : this.black; o.rayK.value = rk; o.px.value.set(1 / this.W, 1 / this.H); o.time.value = time;
-    o.damage.value = this.damage; o.hurt.value = this.hurt; o.flash.value = this.flash; o.ads.value = this.ads; o.aspect.value = camera.aspect; const mn = Game.state === 'menu'; o.expo.value = 1.28;
+    o.tD.value = D; o.nf.value.set(...nf); o.damage.value = this.damage; o.hurt.value = this.hurt; o.flash.value = this.flash; o.ads.value = this.ads; o.aspect.value = camera.aspect; const mn = Game.state === 'menu'; o.expo.value = 1.28;
     const up2 = this.W < renderer.domElement.width * .97; drawQuad(this.mOut, up2 ? this.ldr : null); if (up2) { const u = this.mScale.uniforms; u.t.value = this.ldr.texture; u.px.value.set(1 / this.W, 1 / this.H); drawQuad(this.mScale, null); }
   }
 };

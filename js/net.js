@@ -70,7 +70,7 @@ const Net = {
   },
   leave(msg = '') { if (!this.on) return; this.on = false; this.link?.close(); this.link = null; for (const p of this.peers.values()) { p.r.remove(); } Game.enemies = Game.enemies.filter(e => !(e instanceof Remote)); this.peers.clear(); Game.toMenu(); $('code').value = this.code.toUpperCase(); if (msg) document.body.dataset.sheet = 'online'; note(msg ? msg + '.' : ''); },
   push(type, ...a) { this.ev.push([this.eid++, type, ...a.map(x => typeof x === 'number' ? Math.round(x * 1000) / 1000 : x)]); if (this.ev.length > PVP.ring) this.ev.shift(); },
-  hit(r, n, dir, part) { const h = this.pend.get(r.nid) || { n: 0, part, dir }; h.n += n * PVP.dmg; if (part === 'head') h.part = 'head'; h.dir = dir.clone(); this.pend.set(r.nid, h); },
+  hit(r, n, dir, part) { const h = this.pend.get(r.nid) || { n: 0, part, dir }; h.n += n * PVP.dmg; { const p = this.peers.get(r.nid); if (p) p.dealt = (p.dealt || 0) + n * PVP.dmg; } if (part === 'head') h.part = 'head'; h.dir = dir.clone(); this.pend.set(r.nid, h); },
   send(now) {
     if (!this.on || !this.link) return; for (const [id, h] of this.pend) { const p = this.peers.get(id); if (p) this.push('h', id, p.life, h.n, ['head', 'blast'].indexOf(h.part) + 1, h.dir.x, h.dir.y, h.dir.z); } this.pend.clear();
     const t = performance.now(); if (!now && t - this.t < PVP.sendMs) return; this.t = t; const P = Player, r = x => Math.round(x * 1000) / 1000;
@@ -80,7 +80,7 @@ const Net = {
     if (!this.on || !s || s.v !== 2 || !Array.isArray(s.p)) return; const ev = (Array.isArray(s.e) ? s.e : []).slice(-PVP.ring).filter(e => Array.isArray(e) && typeof e[0] === 'number' && isFinite(e[0])); let p = this.peers.get(id);
     if (!p) { if (this.peers.size >= PVP.max - 1) return; const n = cleanName(s.n), r = new Remote(n, this.looks++); r.nid = id; r.team = s.t === 1 ? 1 : 0; Game.enemies.push(r); p = { r, name: n, last: ev.reduce((a, e) => Math.max(a, e[0]), 0), life: -1, k: 0, d: 0, m: 0 }; this.peers.set(id, p); this.say(n + ' joined'); }
     if (p.r.team !== (s.t === 1 ? 1 : 0)) { p.r.team = s.t === 1 ? 1 : 0; p.r.side(); } const life = num(s.l, 0, 1e9); p.k = num(s.k, 0, 999) | 0; p.d = num(s.d, 0, 9999) | 0; p.m = num(s.m, 1, 1e6, 1) | 0; if (p.m > this.m && p.m - this.m < 1000) this.newMatch(p.m);
-    if (life !== p.life && s.a) { p.life = life; p.r.wpn = armOf(s.w); p.r.spawnAt(v3(num(s.p[0], -52, 52), 0, num(s.p[2], -52, 52))); } if (p.r.alive) { p.r.push(s); p.r.arm(armOf(s.w)); }
+    if (life !== p.life && s.a) { p.life = life; p.dealt = 0; p.r.wpn = armOf(s.w); p.r.spawnAt(v3(num(s.p[0], -52, 52), 0, num(s.p[2], -52, 52))); } if (p.r.alive) { p.r.push(s); p.r.arm(armOf(s.w)); }
     for (const e of ev) if (e[0] > p.last) { p.last = e[0]; this.event(id, p, e); } if (!s.a && p.r.alive && life === p.life) p.r.die(v3(0, 0, 1), 2, false); this.board();
   },
   event(id, p, e) {
@@ -92,10 +92,10 @@ const Net = {
     else if (e[1] === 'k') { if (p.r.alive) p.r.die(D(4), e[3] === 2 ? 9 : 4, e[3] === 1); Game.drop(p.r.pos); this.killed(e[2], id, p.name, e[3]); }
   },
   killed(killer, victimId, victim, part) {
-    const mine = killer === this.id && victimId !== this.id, who = mine ? this.name : this.peers.get(killer)?.name; const kt = mine ? Player.team : this.peers.get(killer)?.r.team; this.say(!who || killer === victimId ? victim + ' blew themselves up' : `${who} ${part === 1 ? 'headshot' : part === 2 ? 'blew up' : 'killed'} ${victim}`, mine, Game.mode === 'tdm' ? kt === Player.team ? 'us' : 'them' : '');
-    if (mine && this.overT <= 0) { buzz(25); this.k++; Team.pay(TDM.kill + (part === 1 ? TDM.head : 0)); hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
+    const mine = killer === this.id && victimId !== this.id, who = mine ? this.name : this.peers.get(killer)?.name; const kt = mine ? Player.team : this.peers.get(killer)?.r.team; const own = !who || killer === victimId, us = Game.mode === 'tdm' ? kt === Player.team : mine; Medal.row(own ? '' : who, victim, part === 2 ? 'nade' : mine ? Player.cur : this.peers.get(killer)?.r.wpn, ['', 'head', 'blast'][part], mine || victimId === this.id, us);
+    if (mine && this.overT <= 0) { buzz(25); Medal.kill(['', 'head', 'blast'][part]); this.k++; Team.pay(TDM.kill + (part === 1 ? TDM.head : 0)); hitmark(true, part === 1); Audio3.play('head', .6, .8); this.send(true); this.board(); }
   },
-  died() { const b = this.by, part = b ? b.part : 2, d = b ? b.dir : v3(0, 0, 1); this.d++; Team.pay(TDM.death); this.push('k', b ? b.id : this.id, part, d.x, d.y, d.z); this.resp = PVP.respawn; this.killed(b ? b.id : this.id, this.id, this.name, part); banner(b ? 'Killed by ' + b.name : 'You blew yourself up', 'Back in ' + PVP.respawn + ' seconds'); this.send(true); },
+  died() { const b = this.by, part = b ? b.part : 2, d = b ? b.dir : v3(0, 0, 1); this.d++; Team.pay(TDM.death); this.push('k', b ? b.id : this.id, part, d.x, d.y, d.z); this.resp = PVP.respawn; this.killed(b ? b.id : this.id, this.id, this.name, part); banner(b ? 'Killed by ' + b.name : 'You blew yourself up', (b ? Medal.report(b.name, part === 2 ? 'nade' : this.peers.get(b.id)?.r.wpn, this.peers.get(b.id)?.dealt) : '') + 'Back in ' + PVP.respawn + ' seconds'); this.send(true); },
   spawn() {
     if (Game.mode === 'tdm') { Team.spawnMe(); this.life++; this.safe = 1.5; this.resp = 0; this.pend.clear(); return; }
     let best = v3(0, 0, 44), bs = -1; const R = [...this.peers.values()].filter(p => p.r.alive).map(p => p.r); for (let i = 0; i < 50; i++) { const q = v3(rand(-49, 49), 0, rand(-49, 49)), n = navI(q.x, q.z); if (nav[n]) continue; const c = navP(n); let s = R.length ? Math.min(45, ...R.map(r => r.pos.distanceTo(c))) : rand(1, 30); for (const r of R) if (losClear(v3(c.x, 1.6, c.z), v3(r.pos.x, 1.6, r.pos.z))) s -= 18; if (s > bs) { bs = s; best = c; } }

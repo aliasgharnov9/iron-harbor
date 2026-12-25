@@ -12,11 +12,21 @@ async function setMap(name, step = async () => { }) {
 }
 function useMap(name) {
   const m = MAPS[name]; for (const k in MAPS) if (MAPS[k].root) MAPS[k].root.visible = MAPS[k] === m; MAP = m; boxes.length = 0; boxes.push(...m.boxes); barrels.length = 0; barrels.push(...m.barrels);
-  ground = m.ground; U.tMark.value = m.mark; [U.giT.value, U.giO.value, U.giS.value] = m.gi; if (FX.dm) { FX.di = 0; FX.dm.count = 0; } roomLights.forEach((l, i) => l.position.set(...m.lights[i])); buildNav();
+  ground = m.ground; U.tMark.value = m.mark; [U.giT.value, U.giO.value, U.giS.value] = m.gi; Sun.dirty = true; if (FX.dm) { FX.di = 0; FX.dm.count = 0; } roomLights.forEach((l, i) => l.position.set(...m.lights[i])); buildNav();
 }
 const roomLights = [];
+// The town and the sun stand still, so their shadows are drawn once, in great detail. Soldiers and loose things have a second, small shadow map that follows the player.
+const Sun = {
+  dirty: true, off: [],
+  init() { const m = this.move = new THREE.DirectionalLight(0xffffff, .0001), c = m.shadow.camera, R = 36; m.castShadow = true; c.left = c.bottom = -R; c.right = c.top = R; c.near = 10; c.far = 230; m.shadow.bias = -.0005; m.shadow.normalBias = .02; m.shadow.mapSize.set(2048, 2048); m.shadow.autoUpdate = sun.shadow.autoUpdate = false; scene.add(m, m.target); },
+  before(fresh) {
+    const m = this.move, p = camera.position, f = camera.getWorldDirection(v3()).setY(0).normalize(), x = Math.round(p.x + f.x * 20), z = Math.round(p.z + f.z * 20); m.shadow.needsUpdate = fresh || this.dirty; renderer.shadowMap.needsUpdate = m.shadow.needsUpdate; if (fresh) { m.target.position.set(x, 0, z); m.position.copy(SUN).multiplyScalar(120).add(m.target.position); m.target.updateMatrixWorld(); m.updateMatrixWorld(); }
+    if (!this.dirty || !MAP?.root) return; m.shadow.needsUpdate = !m.shadow.map; const loose = new Set(barrels.map(b => b.mesh)); this.off = []; scene.traverse(o => { if (o.castShadow && o.isMesh) { this.off.push(o); o.castShadow = false; } }); MAP.root.traverse(o => { if (o.isMesh && !loose.has(o)) { o.userData.st ??= this.off.includes(o); o.castShadow = o.userData.st; } }); sun.shadow.needsUpdate = true;
+  },
+  after() { if (!sun.shadow.needsUpdate && this.dirty && MAP?.root) { this.dirty = false; for (const o of this.off) o.castShadow = true; MAP.root.traverse(o => { if (o.userData.st !== undefined) o.castShadow = false; }); this.off = []; } }
+};
 function buildLight() { // one sun and two room lights, shared by both maps so nothing has to be recompiled
-  sun = new THREE.DirectionalLight(SUN_COL, 4.6); window.sun = sun; sun.position.copy(SUN).multiplyScalar(120); sun.castShadow = true; const s = sun.shadow.camera; s.left = -70; s.right = 70; s.top = 66; s.bottom = -66; s.near = 10; s.far = 230; sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; scene.add(sun, sun.target);
+  sun = new THREE.DirectionalLight(SUN_COL, 4.6); window.sun = sun; sun.position.copy(SUN).multiplyScalar(120); sun.castShadow = true; const s = sun.shadow.camera; s.left = -70; s.right = 70; s.top = 66; s.bottom = -66; s.near = 10; s.far = 230; sun.shadow.bias = -.0003; sun.shadow.normalBias = .028; scene.add(sun, sun.target); Sun.init();
   for (let i = 0; i < 2; i++) { const p = new THREE.PointLight(0xffe6c4, 120, 24, 2); roomLights.push(p); scene.add(p); }
 }
 

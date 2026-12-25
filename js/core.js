@@ -39,9 +39,14 @@ class Builder {
     return this;
   }
   geometry() {
-    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-    g.setAttribute('position', f(this.P, 3)); g.setAttribute('normal', f(this.N, 3));
-    g.setAttribute('uv', f(this.U, 2)); g.setAttribute('color', f(this.C, 3)); g.computeBoundingSphere(); return g;
+    // points that are the same in every way are stored once: the graphics card then has far less to work out
+    const g = new THREE.BufferGeometry(), n = this.P.length / 3, src = [[this.P, 3], [this.N, 3], [this.U, 2], [this.C, 3]], D = new Float32Array(n * 11), I = new Int32Array(D.buffer), ix = new Uint32Array(n); let size = 1; while (size < n * 2) size *= 2; const tab = new Int32Array(size).fill(-1); let m = 0;
+    for (let i = 0; i < n; i++) {
+      let o = m * 11; const s = o; for (const [a, k] of src) for (let q = 0; q < k; q++) D[o++] = Math.round(a[i * k + q] * 32768) / 32768 + 0; let h = 17; for (let q = 0; q < 11; q++) { h = Math.imul(h ^ I[s + q], 0x9E3779B1); h ^= h >>> 15; }
+      let p = h & (size - 1); for (; ;) { const e = tab[p]; if (e < 0) { tab[p] = m; ix[i] = m++; break; } let same = true; for (let q = 0; q < 11; q++) if (I[e * 11 + q] !== I[s + q]) { same = false; break; } if (same) { ix[i] = e; break; } p = (p + 1) & (size - 1); }
+    }
+    let at = 0; for (const [name, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const a = new Float32Array(m * k); for (let i = 0; i < m; i++) for (let q = 0; q < k; q++) a[i * k + q] = D[i * 11 + at + q]; at += k; g.setAttribute(name, new THREE.BufferAttribute(a, k)); }
+    g.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(ix) : ix, 1)); g.computeBoundingSphere(); return g;
   }
   mesh(mat, cast = true, recv = true) {
     const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = cast; m.receiveShadow = recv; return m;
@@ -118,18 +123,22 @@ class SDF {
   // naive surface nets
   mesh(lo, hi, res, mats) {
     const nx = Math.ceil((hi[0] - lo[0]) / res) + 1, ny = Math.ceil((hi[1] - lo[1]) / res) + 1, nz = Math.ceil((hi[2] - lo[2]) / res) + 1;
-    const val = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k), B = 6;
+    const val = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k), B = 6, every = this.p, lists = new Map(), bid = (i, j, k) => ((i / B) | 0) + 4096 * (((j / B) | 0) + 4096 * ((k / B) | 0)), one = new SDF(), pad = res * B * 1.1;
+    // in each small block only the shapes that can reach it are worked out
+    const only = (x, y, z, c) => every.filter(p => { if (p.sub) return true; one.p = [p]; return one.eval(x, y, z) * (p.t === 1 ? .6 : 1) < c + pad * 2 + p.k + this.fold; });
     for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
       const c = this.eval(lo[0] + (i + B / 2) * res, lo[1] + (j + B / 2) * res, lo[2] + (k + B / 2) * res), skip = Math.abs(c) > res * B * 1.35;
+      if (!skip) { const cx = lo[0] + (i + B / 2) * res, cy = lo[1] + (j + B / 2) * res, cz = lo[2] + (k + B / 2) * res; lists.set(bid(i, j, k), this.p = only(cx, cy, cz, c)); }
       for (let z = k; z < Math.min(k + B, nz); z++) for (let y = j; y < Math.min(j + B, ny); y++) for (let x = i; x < Math.min(i + B, nx); x++)
         val[id(x, y, z)] = skip ? c : this.eval(lo[0] + x * res, lo[1] + y * res, lo[2] + z * res);
+      this.p = every;
     }
-    const cell = new Int32Array(val.length).fill(-1), P = [], I = [];
+    const cell = new Int32Array(val.length).fill(-1), P = [], I = [], from = [];
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
       let sx = 0, sy = 0, sz = 0, n = 0;
       const e = (a, b, c, d, f, g) => { const u = val[id(i + a, j + b, k + c)], w = val[id(i + d, j + f, k + g)]; if ((u < 0) !== (w < 0)) { const t = u / (u - w); sx += a + (d - a) * t; sy += b + (f - b) * t; sz += c + (g - c) * t; n++; } };
       e(0,0,0,1,0,0); e(0,1,0,1,1,0); e(0,0,1,1,0,1); e(0,1,1,1,1,1); e(0,0,0,0,1,0); e(1,0,0,1,1,0); e(0,0,1,0,1,1); e(1,0,1,1,1,1); e(0,0,0,0,0,1); e(1,0,0,1,0,1); e(0,1,0,0,1,1); e(1,1,0,1,1,1);
-      if (n) { cell[id(i, j, k)] = P.length / 3; P.push(lo[0] + (i + sx / n) * res, lo[1] + (j + sy / n) * res, lo[2] + (k + sz / n) * res); }
+      if (n) { cell[id(i, j, k)] = P.length / 3; from.push(lists.get(bid(i, j, k)) || every); P.push(lo[0] + (i + sx / n) * res, lo[1] + (j + sy / n) * res, lo[2] + (k + sz / n) * res); }
     }
     const quad = (a, b, c, d, f) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; f ? I.push(a, b, c, a, c, d) : I.push(a, c, b, a, d, c); };
     for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
@@ -140,7 +149,7 @@ class SDF {
     }
     const n = P.length / 3, N = new Float32Array(n * 3), Col = new Float32Array(n * 3), M = new Float32Array(n * 3), bone = new Int8Array(n), c = new THREE.Color(), e = res * .6;
     for (let i = 0; i < n; i++) {
-      let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; this.p = from[i];
       let gx = this.eval(x + e, y, z) - this.eval(x - e, y, z), gy = this.eval(x, y + e, z) - this.eval(x, y - e, z), gz = this.eval(x, y, z + e) - this.eval(x, y, z - e);
       const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
       const d = clamp(this.eval(x, y, z), -res * .5, res * .5), mt = mats[this.m]; bone[i] = this.b;

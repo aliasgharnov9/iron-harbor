@@ -1,0 +1,93 @@
+// First-person weapons. Gun space: barrel points to -Z, origin at the top of the pistol grip.
+const WEAPONS = {
+  rifle: { name: 'MK-18 CARBINE', key: 1, mag: 30, reserve: 180, max: 240, rpm: 760, dmg: 34, head: 2.4, spread: .012, adsSpread: .0012, kick: .021, adsKick: .010, reload: 2.1, auto: true, fov: 44, sight: .109, eye: -.155, hip: [.125, -.168, -.36], pellets: 1, range: 120, snd: 'rifle' },
+  shotgun: { name: 'M870 BREACHER', key: 2, mag: 7, reserve: 35, max: 49, rpm: 72, dmg: 17, head: 1.5, spread: .042, adsSpread: .030, kick: .075, adsKick: .055, reload: .52, shell: true, auto: false, fov: 54, sight: .0725, eye: -.16, hip: [.125, -.155, -.36], pellets: 10, range: 45, snd: 'shotgun' },
+  pistol: { name: 'P226 SIDEARM', key: 3, mag: 15, reserve: 90, max: 120, rpm: 420, dmg: 36, head: 2.6, spread: .014, adsSpread: .0025, kick: .028, adsKick: .018, reload: 1.5, auto: false, fov: 56, sight: .0665, eye: -.36, hip: [.10, -.13, -.42], pellets: 1, range: 70, snd: 'pistol' },
+};
+const GMAT = {}; let bodyMats = {};
+function initGunMats() {
+  GMAT.metal = mat({ tex: 'gun', metal: .88, rough: .62, ns: .5 }); GMAT.poly = mat({ tex: 'gun', metal: 0, rough: .92, ns: 1.1 }); GMAT.steel = mat({ tex: 'gun', metal: 1, rough: .38, ns: .35 }); GMAT.glass = new THREE.MeshStandardMaterial({ color: 0x335566, roughness: .02, metalness: .2, transparent: true, opacity: .10, envMapIntensity: 1.5, depthWrite: false });
+}
+const mkGun = () => ({ metal: new Builder(), poly: new Builder(), steel: new Builder() });
+function finish(b, parent) { for (const k in b) if (b[k].P.length) { const m = b[k].mesh(GMAT[k]); parent.add(m); } return parent; }
+const BLK = 0x2b2c2f, POL = 0x1c1c1e, TAN = 0x4f4a40, STL = 0x8d8f94;
+function rail(b, z0, z1, y, w = .0205) { const n = Math.floor(Math.abs(z1 - z0) / .01); b.add(rbox(w * .72, .005, Math.abs(z1 - z0), .001), mtx(0, y, (z0 + z1) / 2), BLK, 6); for (let i = 0; i < n; i++) b.add(prof([[-.0026, 0], [.0026, 0], [.0022, .0045], [-.0022, .0045]], w, .0006), mtx(0, y + .002, Math.min(z0, z1) + .005 + i * .01), BLK, 6); }
+function rifleParts(simple) {
+  const b = mkGun(), mag = mkGun(), bolt = mkGun(), m = b.metal, p = b.poly, s = b.steel;
+  m.add(prof([[.058, .024], [.058, .062], [.05, .068], [-.148, .068], [-.152, .06], [-.152, .028], [-.13, .022]], .032, .003), null, BLK, 6); // upper
+  m.add(prof([[.062, .026], [.066, .012], [.052, -.012], [.012, -.016], [-.046, -.016], [-.05, -.03], [-.122, -.034], [-.128, .0], [-.150, .008], [-.150, .026]], .027, .002), null, BLK, 6); // lower
+  m.add(prof([[-.048, -.03], [-.052, -.048], [-.120, -.052], [-.124, -.03]], .031, .003), null, BLK, 6); // magwell lip
+  if (!simple) {
+    rail(m, .05, -.148, .0705); rail(m, -.156, -.468, .0705); s.add(rbox(.003, .017, .062, .001), mtx(.0165, .046, -.058), 0x3a3a3c, 6); m.add(rbox(.004, .004, .074, .001), mtx(.0178, .0345, -.058), BLK, 6); m.add(prof([[-.012, .034], [.006, .034], [.004, .054], [-.004, .054]], .008, .001), mtx(.017, 0, .0), BLK, 6); m.add(tubeZ(.0065, .0075, .022, 12), mtx(.0195, .05, .026, 0, .35, 0), BLK, 6);
+    m.add(cylG(.0045, .0045, .006, 10), mtx(.0155, .006, -.05, 0, 0, Math.PI / 2), 0x3a3b3e, 6); m.add(cylG(.0035, .0035, .031, 10), mtx(0, .014, -.138, 0, 0, Math.PI / 2), 0x55565a, 6); m.add(cylG(.0035, .0035, .031, 10), mtx(0, .014, .048, 0, 0, Math.PI / 2), 0x55565a, 6); m.add(rbox(.005, .006, .024, .0015), mtx(-.0155, .009, .008, -.3), 0x3d3e42, 6); m.add(cylG(.005, .005, .006, 12), mtx(-.0145, .009, .018, 0, 0, Math.PI / 2), 0x3d3e42, 6); m.add(rbox(.004, .022, .009, .0015), mtx(-.0155, .008, -.052), 0x3d3e42, 6);
+    p.add(rbox(.0004, .0065, .05, .0001), mtx(-.0140, -.004, -.088), 0x99917e, 6);
+  }
+  const oct = r => { const a = []; for (let i = 0; i < 8; i++) { const q = (i + .5) / 8 * 6.2832; a.push([Math.cos(q) * r, Math.sin(q) * r]); } return new THREE.Shape(a.map(q => new THREE.Vector2(...q))); };
+  const hg = new THREE.ExtrudeGeometry(oct(.0275), { depth: .312, bevelEnabled: true, bevelSize: .0015, bevelThickness: .002, bevelSegments: 2 }); hg.translate(0, 0, -.156); m.add(hg, mtx(0, .044, -.312), TAN, 6);
+  if (!simple) for (let i = 0; i < 6; i++) for (const a of [0, Math.PI, -Math.PI / 2, Math.PI / 4 * 5, Math.PI / 4 * 7]) p.add(rbox(.0012, .0075, .034, .0006), mtx(0, .044, -.19 - i * .048, 0, 0, a).multiply(mtx(.0268, 0, 0)), 0x070707, 6);
+  s.add(tubeZ(.0088, .0088, .16, 18), mtx(0, .044, -.54), 0x3b3c40, 6); s.add(tubeZ(.0135, .0135, .012, 18), mtx(0, .044, -.476), 0x2b2c2f, 6); s.add(tubeZ(.0125, .0118, .054, 18), mtx(0, .044, -.63), 0x303135, 6);
+  if (!simple) { for (let i = 0; i < 3; i++) for (const a of [0, Math.PI]) p.add(rbox(.004, .008, .009, .001), mtx(0, .044, -.614 - i * .015, 0, 0, a).multiply(mtx(.0113, 0, 0)), 0x040404); p.add(tubeZ(.0055, .0055, .002, 12), mtx(0, .044, -.6575), 0x020202);
+    p.add(rbox(.026, .021, .062, .004), mtx(.0, .087, -.415), 0x2d2a24, 6); s.add(tubeZ(.006, .006, .004, 14), mtx(.007, .088, -.447), 0x331111, 6); s.add(tubeZ(.006, .006, .004, 14), mtx(-.007, .088, -.447), 0x111133, 6); }
+  p.add(prof([[.0, -.012], [.042, -.012], [.050, -.028], [.074, -.108], [.070, -.116], [.036, -.114], [.022, -.062], [.008, -.036]], .026, .005), null, POL, 7); if (!simple) for (let i = 0; i < 7; i++) p.add(rbox(.0275, .003, .024, .001), mtx(0, -.045 - i * .009, .040 + i * .0034, -.3), 0x121213, 7);
+  m.add(prof([[.006, -.014], [.002, -.044], [-.044, -.044], [-.05, -.03], [-.046, -.03], [-.041, -.04], [-.001, -.04], [.003, -.014]], .012, .001), null, BLK, 6); s.add(prof([[-.022, -.012], [-.016, -.012], [-.018, -.024], [-.026, -.036], [-.029, -.035], [-.024, -.024]], .007, .001), null, 0x77787c, 6);
+  m.add(tubeZ(.0148, .0148, .17, 20), mtx(0, .044, .143), BLK, 6); p.add(prof([[.108, .062], [.232, .064], [.238, .058], [.24, -.064], [.232, -.07], [.215, -.062], [.186, .008], [.112, .022]], .034, .006), null, POL, 7); p.add(prof([[.238, .062], [.25, .06], [.252, -.066], [.24, -.07]], .035, .004), null, 0x0d0d0d, 7);
+  if (!simple) { p.add(rbox(.036, .012, .06, .003), mtx(0, .036, .165), 0x111112, 7); m.add(prof([[.056, .058], [.078, .058], [.078, .067], [.056, .067]], .03, .002), null, 0x222326, 6); }
+  // magazine: curved
+  const c = [], d = []; for (let i = 0; i <= 8; i++) { const t = i / 8, y = -.03 - t * .145, o = -t * t * .030; c.push([-.056 + o, y]); d.push([-.117 + o, y + t * .012]); } mag.poly.add(prof([...c, ...d.reverse()], .0225, .003), null, 0x2a2824, 7); mag.poly.add(rbox(.027, .01, .072, .003), mtx(0, -.172, -.117, .32), 0x1d1c1a, 7); if (!simple) for (const y of [0, 1, 2]) mag.poly.add(rbox(.0245, .003, .05, .001), mtx(0, -.075 - y * .026, -.09 - y * .007, .1 + y * .08), 0x1d1c1a, 7);
+  bolt.steel.add(rbox(.004, .012, .04, .001), mtx(.0163, .047, -.045), STL, 6);
+  // holographic sight
+  if (simple) m.add(rbox(.03, .045, .08, .006), mtx(0, .095, -.06), 0x1b1c1e, 6); else {
+    m.add(rbox(.034, .018, .088, .003), mtx(0, .080, -.062), 0x1e1f22, 6); for (const q of [-1, 1]) m.add(prof([[-.098, .084], [-.03, .084], [-.036, .128], [-.044, .133], [-.09, .133], [-.096, .126]], .0032, .001), mtx(q * .0205, 0, 0), 0x1e1f22, 6); m.add(rbox(.044, .0035, .046, .0015), mtx(0, .1325, -.067), 0x1e1f22, 6); m.add(rbox(.04, .004, .068, .0015), mtx(0, .0885, -.063), 0x1e1f22, 6); s.add(cylG(.006, .006, .008, 14), mtx(.023, .079, -.04, 0, 0, Math.PI / 2), 0x55565a, 6); p.add(rbox(.02, .008, .004, .001), mtx(0, .080, -.0165), 0x0b0b0b);
+  }
+  return { b, mag, bolt };
+}
+let _reticle; function reticleTex() { if (_reticle) return _reticle; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#ff2a12'; x.shadowColor = '#ff2a12'; x.shadowBlur = 10; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 84, 0, 7); x.stroke(); x.beginPath(); x.arc(128, 128, 5.5, 0, 7); x.fill(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; x.beginPath(); x.moveTo(128 + Math.cos(a) * 84, 128 + Math.sin(a) * 84); x.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); x.stroke(); } return _reticle = new THREE.CanvasTexture(c); }
+
+/* ---------- gloved hands ---------- */
+const ARM = [{ c: 0x3a3b36, r: .95, camo: 1 }, { c: 0x3c3a35, r: .82 }, { c: 0x232323, r: .6, weave: .3 }];
+function hand(c, a, u, R, th0, dir, W, E, opt = {}) { // fingers wrap a cylinder (centre c, axis a, angle 0 at u)
+  const A = v3(...a).normalize(), Uv = v3(...u).normalize(), V = v3().crossVectors(A, Uv), s = new SDF(), P = (th, r, y) => v3(...c).addScaledVector(A, y).addScaledVector(Uv, Math.cos(th) * r).addScaledVector(V, Math.sin(th) * r).toArray();
+  const F = [[-.031, .0088, 2.5], [-.0105, .0098, 2.75], [.0105, .0102, 2.8], [.032, .0098, 2.7]];
+  F.forEach(([y, r, sw], i) => {
+    const q = R + r * .92; if (i === 3 && opt.trigger) { const k = P(th0, q + .003, y + .002), t = opt.trigger, mid = [(k[0] + t[0]) / 2 + (opt.tx || 0), (k[1] + t[1]) / 2 + .002, (k[2] + t[2]) / 2 - .012]; s.cap(k, mid, .0115, .0102, 1, .008); s.cap(mid, t, .0102, .0088, 1, .006); }
+    else { const t = [th0, th0 + dir * sw * .38, th0 + dir * sw * .70, th0 + dir * sw], K = t.map((x, j) => P(x, q + (j === 0 ? .004 : j === 1 ? .003 : 0), y * (1 - j * .05))); for (let j = 0; j < 3; j++) s.cap(K[j], K[j + 1], r * (1.12 - j * .08), r * (1.05 - j * .08), 1, .005); }
+    s.cap(P(th0, q + .004, y), P(th0 - dir * 1.35, q + .010, y * .72), .0125, .0145, 1, .016); s.ell(P(th0, q + .009, y), [.010, .010, .010], 2, .006); // knuckle
+  });
+  const w = W, pb = P(th0 - dir * 1.3, R + .013, -.004); s.cap(P(th0 - dir * .6, R + .012, 0), pb, .019, .022, 1, .02);
+  const t0 = P(th0 - dir * 1.25, R + .012, .018), t1 = P(th0 - dir * 1.95, R + .015, .040), t2 = P(th0 - dir * 2.45, R + .010, (opt.thumb ?? .062)); s.cap(t0, t1, .0165, .0125, 1, .014); s.cap(t1, t2, .0125, .0098, 1, .006);
+  s.cap(pb, w, .023, .0265, 1, .02); const d = v3(...E).sub(v3(...W)), at = k => v3(...W).addScaledVector(d, k).toArray(); s.cap(at(.0), at(.12), .0285, .0305, 2, .006); s.cap(at(.10), E, .036, .054, 0, .01); s.cap(at(.10), at(.13), .0385, .0385, 0, .006);
+  s.fold = .006; s.foldScale = 26; const all = [c, W, E], lo = [0, 1, 2].map(i => Math.min(...all.map(q => q[i])) - .075), hi = [0, 1, 2].map(i => Math.max(...all.map(q => q[i])) + .075);
+  return s.mesh(lo, hi, opt.res || .0034, ARM);
+}
+function bodyMat(cam, gear = 0xffffff) { const m = mat({ kind: 'body', color: 0xffffff, rough: 1, metal: 0 }); m.userData.u = { camoA: { value: new THREE.Color(cam[0]) }, camoB: { value: new THREE.Color(cam[1]) }, camoC: { value: new THREE.Color(cam[2]) }, gear: { value: new THREE.Color(gear) } }; return m; }
+
+const VM = { root: null, guns: {} };
+async function buildWeapons(step) {
+  initGunMats(); VM.root = new THREE.Group(); camera.add(VM.root); const arm = bodyMat([0x4a4a3c, 0x2f3329, 0x6a624d]); const add = (g, geo) => { const m = new THREE.Mesh(geo, arm); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  const mk = n => { const g = new THREE.Group(), o = { g, left: new THREE.Group(), right: new THREE.Group(), mag: new THREE.Group(), bolt: new THREE.Group() }; g.add(o.left, o.right, o.mag, o.bolt); g.visible = false; VM.root.add(g); return VM.guns[n] = o; };
+  { // rifle
+    const o = mk('rifle'), r = rifleParts(false); finish(r.b, o.g); finish(r.mag, o.mag); finish(r.bolt, o.bolt); o.muzzle = v3(0, .044, -.68); o.eject = v3(.03, .05, -.05);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(.04, .042), GMAT.glass); gl.position.set(0, .110, -.075); o.g.add(gl); const rt = new THREE.Mesh(new THREE.PlaneGeometry(.0095, .0095), new THREE.MeshBasicMaterial({ map: reticleTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(3, 3, 3), fog: false })); rt.position.set(0, .109, -.078); o.g.add(rt); o.ret = rt;
+    add(o.right, hand([0, -.064, .044], [0, .955, -.29], [1, 0, 0], .0185, .55, 1, [.030, -.075, .122], [.10, -.20, .40], { trigger: [-.002, -.027, -.022], tx: .012 })); await step();
+    add(o.left, hand([0, .040, -.36], [0, 0, -1], [0, -1, 0], .0275, -.15, -1, [-.045, -.052, -.29], [-.16, -.25, .02], { thumb: .05 })); await step();
+  }
+  { // shotgun
+    const o = mk('shotgun'), b = mkGun(), pump = mkGun(); o.muzzle = v3(0, .044, -.70); o.eject = v3(.03, .04, -.06);
+    b.metal.add(prof([[.06, .058], [-.13, .062], [-.145, .054], [-.145, .0], [-.12, -.014], [.02, -.016], [.05, .0], [.066, .03]], .031, .004), null, 0x26272a, 6); b.steel.add(tubeZ(.0125, .0118, .56, 22), mtx(0, .044, -.42), 0x34353a, 6); b.steel.add(tubeZ(.0122, .0122, .42, 22), mtx(0, .014, -.35), 0x2a2b2f, 6); b.steel.add(tubeZ(.0140, .0130, .02, 22), mtx(0, .014, -.565), 0x3b3c41, 6); b.metal.add(rbox(.012, .05, .016, .003), mtx(0, .030, -.54), BLK, 6); b.poly.add(tubeZ(.0092, .0092, .002, 14), mtx(0, .044, -.7005), 0x020202);
+    b.steel.add(cylG(.0022, .0028, .010, 10), mtx(0, .061, -.685), 0xc0a060, 6); rail(b.metal, .04, -.12, .0615, .016); b.metal.add(rbox(.004, .008, .006, .001), mtx(-.006, .069, .03), BLK, 6); b.metal.add(rbox(.004, .008, .006, .001), mtx(.006, .069, .03), BLK, 6); b.steel.add(rbox(.003, .02, .07, .001), mtx(.0158, .036, -.06), 0x55565c, 6);
+    b.metal.add(prof([[.01, -.014], [.004, -.044], [-.044, -.044], [-.052, -.014], [-.047, -.014], [-.04, -.04], [0, -.04], [.005, -.014]], .012, .001), null, BLK, 6); b.steel.add(prof([[-.022, -.012], [-.016, -.012], [-.018, -.024], [-.026, -.036], [-.029, -.035], [-.024, -.024]], .007, .001), null, 0x88898c, 6);
+    b.poly.add(prof([[.0, -.012], [.05, .0], [.052, -.024], [.074, -.104], [.070, -.112], [.036, -.110], [.022, -.062], [.008, -.036]], .027, .006), null, POL, 7); b.poly.add(prof([[.05, .05], [.075, .056], [.25, .046], [.256, -.07], [.24, -.078], [.10, .004], [.05, .0]], .034, .007), null, POL, 7); b.poly.add(prof([[.254, .048], [.27, .046], [.272, -.076], [.254, -.078]], .036, .005), null, 0x3a1712, 7);
+    for (let i = 0; i < 5; i++) { b.poly.add(tubeZ(.0095, .0095, .05, 12), mtx(-.028, .044 - i * .0, -.02 - i * .0225, Math.PI / 2, 0, 0), 0x8a1a12, 7); b.steel.add(tubeZ(.0102, .0102, .012, 12), mtx(-.028, .02, -.02 - i * .0225, Math.PI / 2, 0, 0), 0xb08a3c, 6); } b.poly.add(rbox(.006, .03, .12, .002), mtx(-.0185, .038, -.065), 0x151515, 7);
+    pump.poly.add(tubeZ(.0225, .0225, .15, 24), mtx(0, .014, -.345), POL, 7); for (let i = 0; i < 10; i++) pump.poly.add(tubeZ(.0242, .0242, .007, 24), mtx(0, .014, -.285 - i * .0135), 0x141415, 7); finish(b, o.g); finish(pump, o.bolt); o.pump = true;
+    add(o.right, hand([0, -.062, .044], [0, .955, -.29], [1, 0, 0], .0185, .55, 1, [.030, -.075, .122], [.10, -.20, .40], { trigger: [-.002, -.027, -.022], tx: .012 })); await step(); add(o.left, hand([0, .014, -.345], [0, 0, -1], [0, -1, 0], .0242, -.15, -1, [-.045, -.076, -.275], [-.16, -.26, .03], { thumb: .05 })); await step();
+  }
+  { // pistol
+    const o = mk('pistol'), b = mkGun(), sl = mkGun(), mg = mkGun(); o.muzzle = v3(0, .040, -.20); o.eject = v3(.02, .05, -.03);
+    sl.metal.add(prof([[.034, .022], [.036, .05], [.03, .056], [-.150, .056], [-.156, .048], [-.156, .024], [-.15, .022]], .0255, .003), null, 0x2e2f33, 6); for (let i = 0; i < 7; i++) sl.metal.add(rbox(.0265, .022, .0018, .0005), mtx(0, .038, .024 - i * .0045, .18), 0x141416, 6); sl.steel.add(rbox(.003, .011, .032, .001), mtx(.0125, .047, -.045), STL, 6); sl.steel.add(tubeZ(.0062, .0062, .008, 16), mtx(0, .040, -.156), 0x6a6b70, 6); sl.poly.add(tubeZ(.0042, .0042, .002, 12), mtx(0, .040, -.1605), 0x020202);
+    sl.metal.add(rbox(.0045, .0085, .006, .001), mtx(0, .0605, -.146), 0x1a1a1b, 6); for (const q of [-1, 1]) { sl.metal.add(rbox(.0055, .0095, .007, .001), mtx(q * .0062, .061, .022), 0x1a1a1b, 6); } finish(sl, o.bolt); const dot = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.2, .7) }); for (const [x, z] of [[0, -.1425], [-.0062, .026], [.0062, .026]]) { const d = new THREE.Mesh(new THREE.CircleGeometry(.0013, 12), dot); d.position.set(x, .0625, z); o.bolt.add(d); }
+    b.metal.add(prof([[.036, .022], [-.142, .022], [-.142, .004], [-.05, .001], [-.046, -.010], [.03, -.010], [.046, .012]], .0235, .002), null, 0x25262a, 6); b.poly.add(prof([[-.012, -.006], [.032, -.006], [.044, -.03], [.058, -.098], [.054, -.106], [.006, -.102], [-.004, -.05]], .0285, .006), null, 0x17171a, 7); b.metal.add(prof([[-.008, -.008], [-.012, -.036], [-.052, -.034], [-.056, .002], [-.052, .002], [-.048, -.03], [-.016, -.032], [-.012, -.008]], .011, .001), null, 0x25262a, 6); b.steel.add(prof([[-.030, .0], [-.024, .0], [-.024, -.014], [-.031, -.026], [-.034, -.024], [-.030, -.012]], .007, .001), null, 0x66676b, 6); b.steel.add(prof([[.03, .03], [.044, .036], [.048, .046], [.04, .048], [.034, .04]], .007, .001), null, 0x66676b, 6);
+    mg.poly.add(prof([[.0, -.03], [.03, -.03], [.052, -.108], [.05, -.114], [.006, -.110]], .022, .002), null, 0x111112, 7); finish(b, o.g); finish(mg, o.mag);
+    add(o.right, hand([0, -.052, .024], [0, .975, -.22], [1, 0, 0], .0200, .50, 1, [.026, -.056, .100], [.13, -.20, .40], { trigger: [-.002, -.018, -.030], tx: .012 })); await step(); add(o.left, hand([-.006, -.058, .010], [0, .975, -.22], [-1, 0, 0], .0300, -.45, -1, [-.050, -.080, .078], [-.19, -.23, .34], { thumb: .055 })); await step();
+  }
+  VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
+}

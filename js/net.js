@@ -45,7 +45,7 @@ class Remote extends Enemy {
     if (this.rag) return super.update(dt); if (!this.alive || !this.buf.length) return; this.lag = damp(this.lag || 120, clamp(this.gap * 1.35 + 40, 110, 420), 1.5, dt); const t = performance.now() - this.lag, B = this.buf; while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, k = b === a ? 1 : clamp((t - a.t) / (b.t - a.t || 1));
     const far = Math.hypot(b.x - a.x, b.z - a.z) > 5; this.pos.set(lerp(a.x, b.x, far ? 1 : k), lerp(a.y, b.y, far ? 1 : k), lerp(a.z, b.z, far ? 1 : k)); const dy = ((b.yaw - a.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; this.yaw = a.yaw + dy * k + Math.PI; this.pitch = lerp(a.pit, b.pit, k);
     this.vx = lerp(a.vx, b.vx, k); this.vz = lerp(a.vz, b.vz, k); this.spd = Math.hypot(this.vx, this.vz); this.crouch = damp(this.crouch, b.c, 12, dt); this.aim = damp(this.aim, b.run ? 0 : 1, 10, dt); this.recoil = damp(this.recoil, 0, 18, dt); this.hurt = damp(this.hurt, 0, 6, dt); this.fire -= dt;
-    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt); this.world(); this.step += this.spd * dt; if (this.step > 1.7 && this.pos.y < .05) { this.step = 0; Audio3.step(this.pos, .5, this.spd > 5); }
+    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt); this.world(); this.step += this.spd * dt; if (this.step > 2.1 && this.pos.y < .05) { this.step = 0; if (this.spd > 3.3) Audio3.step(this.pos, .5, this.spd > 5); }
   }
   shotFx(w, d) {
     if (!this.alive) return; this.recoil = 1; this.fire = 1.6; const g = VM.guns[w] || VM.guns.rifle; this.gun.updateWorldMatrix(true, false); const m = g.muzzle.clone().applyMatrix4(this.gun.matrixWorld); FX.muzzle(m, d, w === 'shotgun' ? 1.3 : .8, false); Audio3.play(WEAPONS[w].snd, 1, rand(.94, 1.06), m, .3);
@@ -58,12 +58,12 @@ class Remote extends Enemy {
 const Net = {
   on: false, link: null, code: '', id: '', peers: new Map(), ev: [], eid: 1, k: 0, d: 0, m: 1, life: 1, name: 'Player', pend: new Map(), t: 0, safe: 0, resp: 0, overT: 0, by: null, looks: 0, busy: false,
   async open(code, create) {
-    if (this.busy || this.on) return; this.busy = true; this.name = cleanName($('nick').value); $('nick').value = this.name; document.body.dataset.sheet = 'online'; goMobile(); store.set('name', this.name); code = cleanCode(code); note(create ? 'Creating the room' : 'Joining room ' + code.toUpperCase()); Audio3.init();
+    if (this.busy || this.on) return; this.busy = true; this.name = cleanName($('nick').value); $('nick').value = this.name; document.body.dataset.sheet = 'online'; goMobile(); Mouse.grab(() => this.busy || Game.state === 'play'); store.set('name', this.name); code = cleanCode(code); note(create ? 'Creating the room' : 'Joining room ' + code.toUpperCase()); Audio3.init();
     try {
       if (code.length !== 5) throw new Error('A room code has 5 letters or numbers'); this.code = code; const early = []; let live = false; const cb = { state: (i, s) => live ? this.state(i, s) : early.push([i, s]), leave: i => this.leftPeer(i), end: m => { if (this.on) this.leave(m); } };
       this.link = await (hosted() ? claudeLink : openLink)(code, create, cb); this.id = this.link.id; Object.assign(this, { on: true, k: 0, d: 0, m: 1, life: this.life + 1, ev: [], overT: 0, resp: 0, by: null }); this.peers.clear(); this.pend.clear(); live = true; Game.startPvp(); for (const e of early) this.state(...e);
       this.spawn(); this.send(true); try { location.hash = 'room-' + code; } catch { } note(''); $('rcode').textContent = code.toUpperCase(); $('prcode').textContent = code.toUpperCase(); this.link.empty ? banner('Nobody is in room ' + code.toUpperCase() + ' yet', 'Check the code, or wait here for your friend') : banner('Room ' + code.toUpperCase(), 'First to ' + PVP.limit + ' kills wins'); this.beat(); this.board();
-    } catch (e) { console.warn(e); note((e?.message || 'Could not connect') + '.'); this.link?.close(); this.link = null; } finally { this.busy = false; }
+    } catch (e) { console.warn(e); note((e?.message || 'Could not connect') + '.'); this.link?.close(); this.link = null; document.exitPointerLock?.(); } finally { this.busy = false; }
   },
   beat() { // browsers stop drawing hidden tabs; a worker keeps the room alive meanwhile
     if (this.w) return; const f = () => { if (this.on && document.hidden) this.tick(.1); }; try { this.w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)']))); this.w.onmessage = f; } catch { this.w = setInterval(f, 100); }

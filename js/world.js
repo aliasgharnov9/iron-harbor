@@ -1,6 +1,6 @@
 // The port: containers, warehouse, crane, props, colliders, baked bounce light, navigation grid.
 const HALF = 52, boxes = [], barrels = []; let M = {}, sun, ground, B = {};
-const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp', 'plaster', 'leaf'];
+const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'glass', 'lamp', 'plaster', 'leaf', 'wall', 'stone', 'tile', 'gloss', 'iron', 'sign', 'awn', 'water'];
 
 function solid(cx, cy, cz, sx, sy, sz, color = 0x777777, mat = 'metal', extra) {
   const c = new THREE.Color(color), b = { x0: cx - sx / 2, x1: cx + sx / 2, y0: cy - sy / 2, y1: cy + sy / 2, z0: cz - sz / 2, z1: cz + sz / 2, r: c.r, g: c.g, b: c.b, mat, ...extra }; boxes.push(b); return b;
@@ -120,7 +120,10 @@ function warehouse() { // x -46..-18, z -47..-25, doors on the south and east
   for (const x of [-44, -40.4]) { for (const y of [.15, 1.7, 3.2]) { B.wood.add(rbox(1.2, .06, 8, .01), mtx(x, y, -40), 0x9c8866, .8); } for (const z of [-44, -40, -36]) for (const s of [-.58, .58]) B.paint.add(rbox(.09, 4.2, .09, .01), mtx(x + s, 2.1, z), 0x2450a0); solid(x, 1.9, -40, 1.25, 3.8, 8, 0x6a5a48, 'wood'); for (let i = 0; i < 9; i++) { const y = [.18, 1.73, 3.23][i % 3], w = srand(.6, 1); B.wood.add(rbox(w, srand(.5, 1.0), srand(.7, 1.1), .01), mtx(x + srand(-.1, .1), y + .4, -43.3 + i * .85), 0xb79a70, .8); } }
 }
 function initMats() {
-  M = { paint: mat({ tex: 'paint', grime: .75, metal: .55, ns: .9 }), steel: mat({ tex: 'metal', grime: .5, metal: .85 }), dark: mat({ tex: 'gun', color: 0xffffff, metal: .25, rough: 1 }), conc: mat({ tex: 'concrete', grime: .8 }), wood: mat({ tex: 'wood', grime: .35 }), cloth: mat({ tex: 'cloth' }), rubber: mat({ tex: 'gun', metal: 0, rough: 1.2 }), glass: mat({ tex: null, color: 0xffffff, rough: .06, metal: .3, envMapIntensity: 1.6 }), plaster: mat({ tex: 'plaster', metal: 0 }), leaf: mat({ tex: null, rough: .85, metal: 0, side: THREE.DoubleSide }), lamp: mat({ tex: null, rough: .2, metal: 0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }) };
+  TEX.sign = { map: signTex() };
+  M = { paint: mat({ tex: 'paint', grime: .75, metal: .55, ns: .9 }), steel: mat({ tex: 'metal', grime: .5, metal: .85 }), dark: mat({ tex: 'gun', color: 0xffffff, metal: .25, rough: 1 }), conc: mat({ tex: 'concrete', grime: .8 }), wood: mat({ tex: 'wood', grime: .35 }), cloth: mat({ tex: 'cloth' }), rubber: mat({ tex: 'gun', metal: 0, rough: 1.2 }), glass: mat({ tex: null, color: 0xffffff, rough: .06, metal: .3, envMapIntensity: 1.6 }), plaster: mat({ tex: 'plaster', metal: 0 }), leaf: mat({ tex: null, rough: .85, metal: 0, side: THREE.DoubleSide }), lamp: mat({ tex: null, rough: .2, metal: 0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
+    wall: mat({ tex: 'plaster', metal: 0, kind: 'wall' }), stone: mat({ tex: 'stone', metal: 0, ns: 1 }), tile: mat({ tex: 'tile', metal: 0, ns: 1.2, side: THREE.DoubleSide }), gloss: mat({ tex: null, rough: .34, metal: 0, envMapIntensity: .9 }), iron: mat({ tex: null, rough: .5, metal: .4 }), sign: mat({ tex: 'sign', rough: .6, metal: 0 }), awn: mat({ tex: null, rough: .9, metal: 0, side: THREE.DoubleSide }), water: mat({ tex: null, rough: .05, metal: .1, envMapIntensity: 1.5, transparent: true, opacity: .82 }) };
+  M.wood.color.setScalar(1.7); M.wall.userData.u = { tBrick: { value: TEX.brick.map } };
 }
 function buildWorld() {
   [['PORTLINE', 'WORLDWIDE CONTAINER SERVICE', '#e9e6dc'], ['NORDHAV', 'SHIPPING & LOGISTICS', '#f0ede4'], ['MERIDIA', 'OCEAN FREIGHT', '#e8d9a8'], ['KESTREL', 'INTERMODAL', '#dfe6ea']].forEach(a => LOGOS.push({ m: logoTex(...a), b: new Builder() }));

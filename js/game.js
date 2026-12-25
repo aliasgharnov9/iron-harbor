@@ -205,7 +205,7 @@ function menuSquad() {
   const M = MENU, f = v3(-Math.sin(M.yaw), 0, -Math.cos(M.yaw)), r = v3(Math.cos(M.yaw), 0, -Math.sin(M.yaw)); M.squad = [];
   for (const [t, a, b, turn, crouch, aim] of [['rifleman', .55, 0, .25, 0, 0], ['heavy', 1.75, .9, -.35, 0, 0], ['rusher', -.45, 1.3, .5, 1, 1]]) {
     const hv = t === 'heavy'; let e = Game.enemies.find(e => !e.used && e.heavy === hv && !(e instanceof Fighter)); if (!e) { e = new Enemy(hv); Game.enemies.push(e); }
-    e.spawn(t, v3(M.x, 0, M.z).addScaledVector(r, a).addScaledVector(f, b)); e.yaw = M.yaw + turn; e.aim = aim; e.crouch = crouch; e.root.rotation.y = e.yaw; e.hull.visible = false; M.squad.push(e);
+    e.spawn(t, v3(M.x, 0, M.z).addScaledVector(r, a).addScaledVector(f, b)); e.dress(...{ rifleman: ['vesper', [0xd8382a, 0x7a1812]], heavy: ['hale', [0x2b86d8, 0x123f7c]], rusher: ['koda', [0xf0a01c, 0x94540c]] }[t]); e.yaw = M.yaw + turn; e.aim = aim; e.crouch = crouch; e.root.rotation.y = e.yaw; e.hull.visible = false; M.squad.push(e);
   }
 }
 function menuCam(dt = 0) {
@@ -219,5 +219,5 @@ function frame(dt) {
   if ((Game.state === 'pause' || (Game.state === 'play' && !sideways())) && !Net.on) dt = 0; Game.time += dt; U.time.value = Game.time; renderer.info.reset();
   if (Game.state === 'menu') { VM.root.visible = false; menuCam(dt); } else if (dt) { VM.root.visible = true; Player.update(dt); Game.update(dt); Net.tick(dt); rT -= dt; if (rT < 0) { rT = .05; radar(); touchHud(); } }
   if (dt) { if (Math.random() < dt * 14) { const c = camera.position; FX.add({ x: c.x + rand(-9, 9), y: rand(.3, 4), z: c.z + rand(-9, 9), vx: rand(.1, .5), vy: rand(-.05, .12), vz: rand(-.2, .2), s: rand(.006, .013), r: 1.6, gr: 1.1, b: .7, a: .55, add: .6, life: rand(3, 6), fin: .3 }); } FX.update(dt); }
-  Post.render(Game.time, [ground, VM.root, FX.arc.line, FX.arc.ring]);
+  for (const e of Game.enemies) if (e.root.visible) e.detail(); Post.render(Game.time, [ground, VM.root, FX.arc.line, FX.arc.ring]);
 }

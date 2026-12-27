@@ -44,12 +44,12 @@ class Fighter extends Enemy { // a soldier with a name, a team and any weapon: o
 class Remote extends Fighter {
   push(s) { const t = performance.now(), p = s.p, gap = Math.min(600, t - (this.lastT || t)); this.lastT = t; this.gap = Math.max(gap, lerp(this.gap || 50, gap, .08)); // slower links are shown a little later, so movement stays smooth
     this.buf.push({ t, x: num(p[0], -52, 52), y: num(p[1], -1, 30), z: num(p[2], -52, 52), yaw: num(p[3], -1e4, 1e4), pit: num(p[4], -1.6, 1.6), c: p[5] ? 1 : 0, vx: num(p[6], -12, 12), vz: num(p[7], -12, 12), run: p[8] ? 1 : 0 }); if (this.buf.length > 24) this.buf.shift(); }
-  damage(n, dir, part) { if (!this.alive) return false; this.flinch(dir, n); Net.hit(this, n, dir, part); return false; } // the hit is sent to the player who owns this body
+  damage(n, dir, part) { if (!this.alive) return false; this.flinch(dir, n, part); Net.hit(this, n, dir, part); return false; } // the hit is sent to the player who owns this body
   update(dt) {
     if (this.rag) return super.update(dt); if (!this.alive || !this.buf.length) return; this.lag = damp(this.lag || 120, clamp(this.gap * 1.35 + 40, 110, 420), 1.5, dt); const t = performance.now() - this.lag, B = this.buf; while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, k = b === a ? 1 : clamp((t - a.t) / (b.t - a.t || 1));
     const far = Math.hypot(b.x - a.x, b.z - a.z) > 5; this.pos.set(lerp(a.x, b.x, far ? 1 : k), lerp(a.y, b.y, far ? 1 : k), lerp(a.z, b.z, far ? 1 : k)); const dy = ((b.yaw - a.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; this.yaw = a.yaw + dy * k + Math.PI; this.pitch = lerp(a.pit, b.pit, k);
     this.vx = lerp(a.vx, b.vx, k); this.vz = lerp(a.vz, b.vz, k); this.spd = Math.hypot(this.vx, this.vz); this.crouch = damp(this.crouch, b.c, 12, dt); this.aim = damp(this.aim, b.run ? 0 : 1, 10, dt); this.recoil = damp(this.recoil, 0, 18, dt); this.hurt = damp(this.hurt, 0, 6, dt); this.fire -= dt;
-    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt); this.world(); this.step += this.spd * dt; if (this.step > 2.1 && this.pos.y < .05) { this.step = 0; if (this.spd > 3.3) Audio3.step(this.pos, .5, this.spd > 5); }
+    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt); this.world(); this.step += this.spd * dt; const vy = (this.pos.y - (this.oy ?? this.pos.y)) / Math.max(dt, .001); this.oy = this.pos.y; if (this.step > 2.1 && Math.abs(vy) < 2.6) { this.step = 0; if (this.spd > 3.3) Audio3.step(this.pos, .5, this.spd > 5); }
   }
 }
 
@@ -73,10 +73,10 @@ const Net = {
   send(now) {
     if (!this.on || !this.link) return; for (const [id, h] of this.pend) { const p = this.peers.get(id); if (p) this.push('h', id, p.life, h.n, ['head', 'blast'].indexOf(h.part) + 1, h.dir.x, h.dir.y, h.dir.z); } this.pend.clear();
     const t = performance.now(); if (!now && t - this.t < PVP.sendMs) return; this.t = t; const P = Player, r = x => Math.round(x * 1000) / 1000;
-    this.link.send({ v: 2, t: P.team, n: this.name, p: [r(P.pos.x), r(P.pos.y), r(P.pos.z), r(P.yaw), r(P.pitch + P.rx), P.crouch ? 1 : 0, r(P.vel.x), r(P.vel.z), P.sprint ? 1 : 0], w: P.gOn ? 'nade' : P.cur, a: P.alive ? 1 : 0, l: this.life, k: this.k, d: this.d, m: this.m, e: this.ev.slice() }, now);
+    this.link.send({ v: 3, t: P.team, n: this.name, p: [r(P.pos.x), r(P.pos.y), r(P.pos.z), r(P.yaw), r(P.pitch + P.rx), P.crouch ? 1 : 0, r(P.vel.x), r(P.vel.z), P.sprint ? 1 : 0], w: P.gOn ? 'nade' : P.cur, a: P.alive ? 1 : 0, l: this.life, k: this.k, d: this.d, m: this.m, e: this.ev.slice() }, now);
   },
   state(id, s) { // untrusted input from another player: every field is checked
-    if (!this.on || !s || s.v !== 2 || !Array.isArray(s.p)) return; const ev = (Array.isArray(s.e) ? s.e : []).slice(-PVP.ring).filter(e => Array.isArray(e) && typeof e[0] === 'number' && isFinite(e[0])); let p = this.peers.get(id);
+    if (!this.on || !s || s.v !== 3 || !Array.isArray(s.p)) return; const ev = (Array.isArray(s.e) ? s.e : []).slice(-PVP.ring).filter(e => Array.isArray(e) && typeof e[0] === 'number' && isFinite(e[0])); let p = this.peers.get(id);
     if (!p) { if (this.peers.size >= PVP.max - 1) return; const n = cleanName(s.n), r = new Remote(n, this.looks++); r.nid = id; r.team = s.t === 1 ? 1 : 0; Game.enemies.push(r); p = { r, name: n, last: ev.reduce((a, e) => Math.max(a, e[0]), 0), life: -1, k: 0, d: 0, m: 0 }; this.peers.set(id, p); this.say(n + ' joined'); }
     if (p.r.team !== (s.t === 1 ? 1 : 0)) { p.r.team = s.t === 1 ? 1 : 0; p.r.side(); } const life = num(s.l, 0, 1e9); p.k = num(s.k, 0, 999) | 0; p.d = num(s.d, 0, 9999) | 0; p.m = num(s.m, 1, 1e6, 1) | 0; if (p.m > this.m && p.m - this.m < 1000) this.newMatch(p.m);
     if (life !== p.life && s.a) { p.life = life; p.dealt = 0; p.r.wpn = armOf(s.w); p.r.spawnAt(v3(num(s.p[0], -52, 52), 0, num(s.p[2], -52, 52))); } if (p.r.alive) { p.r.push(s); p.r.arm(armOf(s.w)); }
@@ -98,7 +98,7 @@ const Net = {
   died() { const b = this.by, part = b ? b.part : 2, d = b ? b.dir : v3(0, 0, 1); this.d++; Team.pay(TDM.death); this.push('k', b ? b.id : this.id, part, d.x, d.y, d.z); this.resp = PVP.respawn; this.killed(b ? b.id : this.id, this.id, this.name, part); banner(b ? 'Killed by ' + b.name : 'You blew yourself up', (b ? Medal.report(b.name, part === 2 ? 'nade' : this.peers.get(b.id)?.r.wpn, this.peers.get(b.id)?.dealt) : '') + 'Back in ' + PVP.respawn + ' seconds'); this.send(true); },
   spawn() {
     if (Game.mode === 'tdm') { Team.spawnMe(); this.life++; this.safe = 1.5; this.resp = 0; this.pend.clear(); return; }
-    let best = v3(0, 0, 44), bs = -1; const R = [...this.peers.values()].filter(p => p.r.alive).map(p => p.r); for (let i = 0; i < 50; i++) { const q = v3(rand(-49, 49), 0, rand(-49, 49)), n = navI(q.x, q.z); if (nav[n]) continue; const c = navP(n); let s = R.length ? Math.min(45, ...R.map(r => r.pos.distanceTo(c))) : rand(1, 30); for (const r of R) if (losClear(v3(c.x, 1.6, c.z), v3(r.pos.x, 1.6, r.pos.z))) s -= 18; if (s > bs) { bs = s; best = c; } }
+    let best = v3(0, 0, 44), bs = -1; const R = [...this.peers.values()].filter(p => p.r.alive).map(p => p.r); for (let i = 0; i < 50; i++) { const q = v3(rand(-49, 49), 0, rand(-49, 49)); if (!Core.open(q.x, q.z)) continue; const c = Core.nearest(q); let s = R.length ? Math.min(45, ...R.map(r => r.pos.distanceTo(c))) : rand(1, 30); for (const r of R) if (losClear(v3(c.x, 1.6, c.z), v3(r.pos.x, r.pos.y + 1.6, r.pos.z))) s -= 18; if (s > bs) { bs = s; best = c; } }
     Player.reset(); Player.pos.copy(best); Player.yaw = Math.atan2(best.x, best.z); this.life++; this.safe = 1.5; this.resp = 0; this.pend.clear(); Post.damage = Post.hurt = 0; hudHealth(); hudMoney();
   },
   newMatch(m) { Radio.reset(); this.m = m; this.k = this.d = 0; this.overT = 0; this.lost = [0, 0]; if (Game.state !== 'menu') { Player.fresh(); this.spawn(); if (Game.mode === 'tdm') Team.phase(); else banner('New match', 'First to ' + PVP.limit + ' kills wins'); } this.board(); },

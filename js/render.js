@@ -1,10 +1,10 @@
 // Renderer, GPU-generated PBR textures, volumetric-cloud sky, materials and the post stack.
 let renderer, scene, camera, TEX = {}, noiseTex;
-const FOG_D = 0.0058; // smoke and dust hang in the streets
+const FOG_D = 0.0034; // smoke and dust hang in the streets
 const U = { tWood: { value: null }, tSteel: { value: null }, giT: { value: null }, giO: { value: null }, giS: { value: null }, tNoise: { value: null }, tMark: { value: null }, tRefl: { value: null }, reflM: { value: null }, reflOn: { value: 1 }, time: { value: 0 } };
 const g3 = v => `vec3(${v.toArray().map(x => x.toFixed(4)).join()})`;
 const FOG_FN = () => `
-vec3 fogColor2(vec3 d){ float s=max(dot(d,${g3(SUN)}),0.); return mix(vec3(.40,.40,.395),vec3(.70,.655,.58),pow(s,3.)); }`;
+vec3 fogColor2(vec3 d){ float s=max(dot(d,${g3(SUN)}),0.); return mix(vec3(.40,.455,.50),vec3(.86,.77,.62),pow(s,4.)); }`;
 
 const NOISE = `
 float h21(vec2 p){ uvec2 q=uvec2(ivec2(p)); uint h=q.x*374761393u^q.y*668265263u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffffu)/16777215.; }
@@ -19,7 +19,7 @@ const SURF = {
   stone: `float n=fbm(u*6.,6.,5), f=fbm(u*70.,70.,3); vec3 v=vor(u*40.,40.); float pit=smoothstep(.16,.05,v.x)*step(.78,v.z); a=vec3(.80+.30*(n-.5)+.12*(f-.5))*vec3(1.,.985,.95); a*=1.-.35*pit; h=f*.0012+n*.002-pit*.002; r=.84;`,
   tile: `vec2 p=vec2(u.x*7.,u.y*5.); vec2 c=floor(p),q=fract(p); float id=h21(mod(c,vec2(7.,5.))+3.), w=abs(q.x-.5)*2.; float arc=sqrt(max(0.,1.-w*w*.96)), low=smoothstep(.72,1.,w), n=fbm(u*18.,18.,4); a=mix(vec3(.74,.70,.66),vec3(1.05,1.,.94),id)*(.72+.5*n); a*=1.-.62*low; a*=1.-.5*smoothstep(.10,.0,q.y); a=mix(a,vec3(.42,.46,.34),smoothstep(.60,.70,n)*.35); h=arc*.030+(1.-q.y)*.012; r=.86;`,
   brick: `vec2 p=u*vec2(8.,24.); p.x+=.5*mod(floor(p.y),2.); vec2 c=floor(p),q=fract(p); c.x=mod(c.x,8.); float id=h21(c+5.), gap=max(smoothstep(.10,.04,min(q.y,1.-q.y)),smoothstep(.035,.012,min(q.x,1.-q.x))), n=fbm(u*30.,30.,4); a=mix(vec3(.40,.17,.10),vec3(.66,.34,.21),id)*(.7+.6*n); a=mix(a,vec3(.58,.51,.42)*(.8+.4*n),gap); h=(1.-gap)*.004; r=.92;`,
-  cobble: `vec2 p=u*vec2(14.,14.); p.x+=.5*mod(floor(p.y),2.); vec2 c=floor(p),q=fract(p)-.5; c.x=mod(c.x,14.); float id=h21(c+9.), n=fbm(u*24.,24.,4); q+=(h22(c+2.)-.5)*.08; float d=length(max(abs(q)-vec2(.24,.22),0.))-.17, s=smoothstep(.05,-.10,d); a=mix(vec3(.30,.27,.24),vec3(.56,.50,.43),id)*(.72+.55*n); a=mix(vec3(.22,.21,.13)*(.6+.8*n),a,smoothstep(.03,-.03,d)); h=s*.010+n*.0014; r=mix(.95,.68,s);`,
+  setts: `vec2 p=u*vec2(14.,14.); p.x+=.5*mod(floor(p.y),2.); vec2 c=floor(p),q=fract(p)-.5; c.x=mod(c.x,14.); float id=h21(c+9.), n=fbm(u*24.,24.,4); q+=(h22(c+2.)-.5)*.08; float d=length(max(abs(q)-vec2(.24,.22),0.))-.17, s=smoothstep(.05,-.10,d); a=mix(vec3(.30,.27,.24),vec3(.56,.50,.43),id)*(.72+.55*n); a=mix(vec3(.20,.18,.15)*(.6+.8*n),a,smoothstep(.03,-.03,d)); h=s*.010+n*.0014; r=mix(.95,.68,s);`,
   plaster: `float n=fbm(u*5.,5.,5), f=fbm(u*60.,60.,3); a=vec3(.86+.20*(n-.5)+.08*(f-.5)); h=f*.0012+n*.002; r=.9;`,
   paving: `vec2 p=u*8.; float row=floor(p.y); p.x+=.5*mod(row,2.); vec2 c=floor(p),q=fract(p); c.x=mod(c.x,8.); float id=h21(c+3.), e=min(min(q.x,1.-q.x),min(q.y,1.-q.y)), gap=smoothstep(.045,.015,e), n=fbm(u*20.,20.,4); a=mix(vec3(.58,.47,.35),vec3(.72,.62,.48),id)*(.84+.32*n); a=mix(a,vec3(.36,.30,.23),gap); h=(1.-gap)*.004+n*.0012; r=.86;`,
   ground: `float big=fbm(u*6.,6.,5), mid=fbm(u*26.,26.,4); vec3 v=vor(u*170.,170.), v2=vor(u*75.,75.); float stone=smoothstep(.55,.15,v.x)*step(.35,v.z), s2=smoothstep(.5,.15,v2.x)*step(.6,v2.z);
@@ -63,10 +63,11 @@ function bakeNoise() {
 /* ---------- sky: raymarched clouds baked once, in tiles, to an equirect map ---------- */
 async function buildSky() {
   const W = 1024, H = 512, rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }), m = fsq(`uniform sampler2D t; ${FOG_FN()}
-    void main(){ float ph=(vUv.x-.5)*6.28318530718, th=(vUv.y-.5)*3.14159265; vec3 d=vec3(cos(ph)*cos(th),sin(th),sin(ph)*cos(th)), c=texture2D(t,vUv).rgb; c=c*c*4.; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.65)*vec3(1.02,1.,.97); c*=.40+.34*l; vec3 hz=fogColor2(normalize(vec3(d.x,.05,d.z)));
+    void main(){ float ph=(vUv.x-.5)*6.28318530718, th=(vUv.y-.5)*3.14159265; vec3 d=vec3(cos(ph)*cos(th),sin(th),sin(ph)*cos(th)), c=texture2D(t,vUv).rgb; c=c*c*4.; float l=dot(c,vec3(.3,.6,.1)), sn=max(dot(d,${g3(SUN)}),0.); vec3 blue=mix(vec3(.34,.50,.70),vec3(.10,.22,.46),pow(clamp(d.y,0.,1.),.55)); float cl=smoothstep(.42,1.15,l); c=mix(blue,vec3(1.,.99,.97)*(.55+.55*l),cl); c+=vec3(1.,.8,.5)*pow(sn,6.)*.35;
+      vec3 hz=fogColor2(normalize(vec3(d.x,.05,d.z)));
       c=mix(c,hz,exp(-max(d.y,0.)*7.)); if(d.y<0.) c=mix(hz,vec3(.10,.095,.09),smoothstep(0.,-.12,d.y)); gl_FragColor=vec4(c,1.); }`, { t: { value: PIC.sky } }); drawQuad(m, rt); m.dispose();
   rt.texture.mapping = THREE.EquirectangularReflectionMapping;
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(rt.texture).texture; scene.environmentIntensity = 1.3;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(rt.texture).texture; scene.environmentIntensity = 1.0;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: rt.texture } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position.z=gl_Position.w*.99999; }',

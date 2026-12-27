@@ -5,23 +5,6 @@ const groups = ['paint', 'steel', 'dark', 'conc', 'wood', 'cloth', 'rubber', 'gl
 function solid(cx, cy, cz, sx, sy, sz, color = 0x777777, mat = 'metal', extra) {
   const c = new THREE.Color(color), b = { x0: cx - sx / 2, x1: cx + sx / 2, y0: cy - sy / 2, y1: cy + sy / 2, z0: cz - sz / 2, z1: cz + sz / 2, r: c.r, g: c.g, b: c.b, mat, ...extra }; boxes.push(b); return b;
 }
-const _hit = { t: 0, nx: 0, ny: 0, nz: 0, box: null, p: null };
-function rayWorld(ox, oy, oz, dx, dy, dz, max = 200, skipGround = false) {
-  let best = max, box = null, ax = 0, sg = 0; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
-  for (let i = 0; i < boxes.length; i++) {
-    const b = boxes[i]; if (b.off) continue;
-    let a = (b.x0 - ox) * ix, c = (b.x1 - ox) * ix, n = a < c ? a : c, f = a < c ? c : a, k = 0;
-    a = (b.y0 - oy) * iy; c = (b.y1 - oy) * iy; let m = a < c ? a : c, g = a < c ? c : a; if (m > n) { n = m; k = 1; } if (g < f) f = g;
-    a = (b.z0 - oz) * iz; c = (b.z1 - oz) * iz; m = a < c ? a : c; g = a < c ? c : a; if (m > n) { n = m; k = 2; } if (g < f) f = g;
-    if (n <= f && n > 0 && n < best) { best = n; box = b; ax = k; }
-  }
-  let gr = false; if (!skipGround && dy < 0) { const t = -oy * iy; if (t > 0 && t < best) { best = t; box = null; gr = true; } }
-  if (!box && !gr) return null;
-  _hit.t = best; _hit.box = box; _hit.nx = ax === 0 && box ? -Math.sign(dx) : 0; _hit.ny = gr ? 1 : (ax === 1 && box ? -Math.sign(dy) : 0); _hit.nz = ax === 2 && box ? -Math.sign(dz) : 0;
-  _hit.p = v3(ox + dx * best, oy + dy * best, oz + dz * best); _hit.mat = gr ? 'ground' : box.mat; return _hit;
-}
-const losClear = (a, b) => { const d = b.clone().sub(a), l = d.length(); d.divideScalar(l); return !rayWorld(a.x, a.y, a.z, d.x, d.y, d.z, l - .05, true); };
-
 /* ---------- props ---------- */
 const CCOL = [0x8c2b1b, 0x1d3f66, 0x1f6f68, 0xb9571a, 0x868b8a, 0x2f5a3a, 0xb3a37e, 0x5d1f24, 0x27507a]; const LOGOS = [];
 function logoTex(name, sub, col) {
@@ -162,46 +145,11 @@ function buildWorld() {
 }
 
 /* ---------- baked sky visibility + one sun bounce in a 3D probe grid ---------- */
-async function bakeGI(step) {
-  const phone = coarse(), S = phone ? 2 : 1.5, SY = phone ? 1.8 : 1.4, N = phone ? 57 : 76, NY = phone ? 7 : 9, ox = -57, oy = -.3, D = new Float32Array(N * N * NY * 4), ok = new Uint8Array(N * N * NY), up = [], dn = [];
-  for (let i = 0; i < 14; i++) { const y = Math.sqrt((i + .5) / 14), a = i * 2.39996, r = Math.sqrt(1 - y * y); up.push([Math.cos(a) * r, y, Math.sin(a) * r]); } for (let i = 0; i < 10; i++) { const y = -.85 + i * .13, a = i * 2.39996, r = Math.sqrt(1 - y * y); dn.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
-  const near = boxes.filter(b => !b.barrel), inside = (x, y, z) => near.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
-  // the same test as rayWorld, but on a flat list of numbers: this runs hundreds of thousands of times
-  const L = boxes.filter(b => !b.off), nb = L.length, F = new Float64Array(nb * 6); L.forEach((b, i) => F.set([b.x0, b.x1, b.y0, b.y1, b.z0, b.z1], i * 6)); let hb = -1, ha = 0;
-  const cast = (ox, oy, oz, dx, dy, dz, max, any) => {
-    let best = max; hb = -1; const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
-    for (let e = 0, o = 0; e < nb; e++, o += 6) {
-      let a = (F[o] - ox) * ix, c = (F[o + 1] - ox) * ix, n = a < c ? a : c, f = a < c ? c : a, k = 0; if (f < 0 || n > best) continue;
-      a = (F[o + 4] - oz) * iz; c = (F[o + 5] - oz) * iz; let m = a < c ? a : c, g = a < c ? c : a; if (m > n) { n = m; k = 2; } if (g < f) f = g; if (n > f) continue;
-      a = (F[o + 2] - oy) * iy; c = (F[o + 3] - oy) * iy; m = a < c ? a : c; g = a < c ? c : a; if (m > n) { n = m; k = 1; } if (g < f) f = g;
-      if (n <= f && n > 0 && n < best) { best = n; hb = e; ha = k; if (any) return best; }
-    } return best;
-  };
-  for (let k = 0; k < N; k++) {
-    for (let j = 0; j < NY; j++) for (let i = 0; i < N; i++) {
-      const x = ox + (i + .5) * S, y = Math.max(.12, oy + (j + .5) * SY), z = ox + (k + .5) * S, q = i + N * (j + NY * k); if (inside(x, y, z)) continue; ok[q] = 1; let vis = 0, r = 0, g = 0, b = 0;
-      const bounce = (d, w) => { let t = cast(x, y, z, d[0], d[1], d[2], 40), B = hb < 0 ? null : L[hb], ax = ha; if (d[1] < 0 && -y / d[1] < t) { t = -y / d[1]; B = null; ax = 1; } else if (!B) return false; const s = -Math.sign(d[ax]), nx = ax === 0 ? s : 0, ny = ax === 1 ? s : 0, nz = ax === 2 ? s : 0, nl = Math.max(0, nx * SUN.x + ny * SUN.y + nz * SUN.z), c = B ? [B.r, B.g, B.b] : MAP.gr; let l = .10; if (nl > 0) { cast(x + d[0] * t + nx * .03, y + d[1] * t + ny * .03, z + d[2] * t + nz * .03, SUN.x, SUN.y, SUN.z, 70, true); if (hb < 0) l += nl * 2.6; } r += c[0] * l * w; g += c[1] * l * .93 * w; b += c[2] * l * .82 * w; return true; };
-      for (const d of up) if (!bounce(d, 1)) vis++; for (const d of dn) bounce(d, 1); D[q * 4] = r / 24; D[q * 4 + 1] = g / 24; D[q * 4 + 2] = b / 24; D[q * 4 + 3] = vis / 14;
-    } if (k % 5 === 0) await step(k / N);
-  }
+async function bakeGI(step) { // the tracing is in cpp/light.hpp
+  const phone = coarse(), S = phone ? 2 : 1.5, SY = phone ? 1.8 : 1.4, N = phone ? 57 : 76, NY = phone ? 7 : 9, ox = -57, oy = -.3, D = new Float32Array(N * N * NY * 4), ok = new Uint8Array(N * N * NY), x = Core.x, m = x.memory.buffer; for (const b of barrels) b.box.off = true; Core.sync();
+  const col = new Float32Array(m, x.boxColors(), boxes.length * 3), R = new Float32Array(m, x.lightSlice(), N * NY * 5); boxes.forEach((b, i) => col.set([b.r, b.g, b.b], i * 3)); Core.put(0, SUN); Core.io.set(MAP.gr, 3);
+  for (let k = 0; k < N; k++) { x.bakeLight(N, NY, S, SY, ox, oy, k); for (let i = 0; i < N * NY; i++) { const q = i % N + N * (Math.floor(i / N) + NY * k); if (R[i * 5 + 4]) { ok[q] = 1; for (let e = 0; e < 4; e++) D[q * 4 + e] = R[i * 5 + e]; } } if (k % 19 === 0) await step(k / N); }
+  for (const b of barrels) b.box.off = false; Core.n = -1;
   for (let pass = 0; pass < 2; pass++) { const o2 = ok.slice(); for (let k = 0; k < N; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < N; i++) { const q = i + N * (j + NY * k); if (o2[q]) continue; let n = 0; const s = [0, 0, 0, 0]; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const I = i + a, J = j + b, K = k + c; if (I < 0 || J < 0 || K < 0 || I >= N || J >= NY || K >= N) continue; const p = I + N * (J + NY * K); if (!o2[p]) continue; n++; for (let e = 0; e < 4; e++) s[e] += D[p * 4 + e]; } if (n) { ok[q] = 1; for (let e = 0; e < 4; e++) D[q * 4 + e] = s[e] / n; } } }
   const half = new Uint16Array(D.length); for (let i = 0; i < D.length; i++) half[i] = THREE.DataUtils.toHalfFloat(D[i]); const t = new THREE.Data3DTexture(half, N, NY, N); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.giT.value = t; U.giO.value = v3(ox, oy, ox); U.giS.value = v3(N * S, NY * SY, N * S);
-}
-
-/* ---------- navigation: A* on a 1 m grid ---------- */
-const NG = 104, nav = new Uint8Array(NG * NG), navI = (x, z) => clamp(Math.floor(x + HALF), 0, NG - 1) + NG * clamp(Math.floor(z + HALF), 0, NG - 1), navP = i => v3(i % NG - HALF + .5, 0, Math.floor(i / NG) - HALF + .5);
-function buildNav() {
-  nav.fill(0); for (const b of boxes) { if (b.off || b.y0 > 1.7 || b.y1 < .3) continue; const r = .42; for (let z = Math.max(0, Math.floor(b.z0 - r + HALF)); z <= Math.min(NG - 1, b.z1 + r + HALF); z++) for (let x = Math.max(0, Math.floor(b.x0 - r + HALF)); x <= Math.min(NG - 1, b.x1 + r + HALF); x++) { const cx = x - HALF + .5, cz = z - HALF + .5; if (cx > b.x0 - r && cx < b.x1 + r && cz > b.z0 - r && cz < b.z1 + r) nav[x + NG * z] = 1; } }
-  const s = navI(...MAP.seed), q = [s], seen = new Uint8Array(NG * NG); seen[s] = 1; while (q.length) { const c = q.pop(); for (const d of [1, -1, NG, -NG]) { const n = c + d; if (n >= 0 && n < NG * NG && !seen[n] && !nav[n]) { seen[n] = 1; q.push(n); } } } for (let i = 0; i < nav.length; i++) if (!seen[i]) nav[i] = 1; // drop unreachable pockets
-}
-function freeCell(p) { let i = navI(p.x, p.z); if (!nav[i]) return i; for (let r = 1; r < 6; r++) for (let a = 0; a < 16; a++) { i = navI(p.x + Math.cos(a * .393) * r, p.z + Math.sin(a * .393) * r); if (!nav[i]) return i; } return i; }
-const _g = new Float32Array(NG * NG), _from = new Int32Array(NG * NG);
-function findPath(a, b) {
-  const s = freeCell(a), e = freeCell(b); if (s === e) return [navP(e)]; _g.fill(1e9); _from.fill(-1); const ex = e % NG, ez = Math.floor(e / NG), h = i => Math.hypot(i % NG - ex, Math.floor(i / NG) - ez), H = [[h(s), s]]; _g[s] = 0; let it = 0;
-  const push = x => { H.push(x); let i = H.length - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } }, pop = () => { const t = H[0], l = H.pop(); if (H.length) { H[0] = l; let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[i][0] <= H[c][0]) break; [H[c], H[i]] = [H[i], H[c]]; i = c; } } return t; };
-  while (H.length && it++ < 9000) {
-    const [, c] = pop(); if (c === e) break; const x = c % NG, z = Math.floor(c / NG); for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { if (!dx && !dz) continue; const X = x + dx, Z = z + dz; if (X < 0 || Z < 0 || X >= NG || Z >= NG) continue; const n = X + NG * Z; if (nav[n] || (dx && dz && (nav[x + NG * Z] || nav[X + NG * z]))) continue; const g = _g[c] + Math.hypot(dx, dz); if (g < _g[n]) { _g[n] = g; _from[n] = c; push([g + h(n), n]); } }
-  }
-  if (_from[e] < 0) return null; const o = []; for (let c = e; c !== s && c >= 0; c = _from[c]) o.push(c); o.reverse(); const P = o.map(navP), clear = (p, q) => { const l = p.distanceTo(q), n = Math.ceil(l * 2.5); for (let i = 1; i <= n; i++) { const t = i / n; if (nav[navI(lerp(p.x, q.x, t), lerp(p.z, q.z, t))]) return false; } return true; };
-  const out = []; let cur = navP(s), i = 0; while (i < P.length) { let j = Math.min(P.length - 1, i + 14); while (j > i && !clear(cur, P[j])) j--; out.push(P[j]); cur = P[j]; i = j + 1; } return out;
 }

@@ -33,12 +33,12 @@ function rubble(x, z, r = 1, h = .4, n = 40, y = 0) { // a heap of broken wall: 
   for (let i = 0; i < n / 9; i++) { const a = srand(0, 6.283), d = r * srand(.5, 1.15); prop(_rocks[Math.floor(srand(0, 4))], x + Math.cos(a) * d, y - .015, z + Math.sin(a) * d, srand(0, 6), srand(.7, 1.5), tone(0xb8b0a6, .7, 1)); }
   if (h > .3) for (let i = 0; i < 3; i++) { const a = srand(0, 6.283), l = srand(.5, 1.1); beam('iron', [x + Math.cos(a) * r * .3, y + h * .3, z + Math.sin(a) * r * .3], [x + Math.cos(a) * (r * .3 + l * .6), y + h * .5 + l * .5, z + Math.sin(a) * (r * .3 + l * .6)], .008, 0x4a3024, 5); }
 }
-function brokenTop(x0, z0, x1, z1, h) { // no roof left: a torn edge of wall, burnt rafters, sky behind the windows
+function brokenTop(x0, z0, x1, z1, h, fl = h) { // no roof left: a torn edge of wall, burnt rafters, sky behind the windows
   const T = .32, side = (ax, a0, a1, b) => { // a ragged edge: deep bites, a few tall stumps, bricks showing at the break
     let o = a0, H = srand(.8, 2.2), go = H; while (o < a1 - .02) { const w = Math.min(a1 - o, srand(.12, .34)); if (srand() < .13) go = srand() < .45 ? srand(0, .3) : srand(.5, 2.5); H = clamp(H + clamp(go - H, -.34, .34) * srand(.3, 1) + srand(-.07, .07), 0, 2.5); if (H > .06) { const at = y => ax === 'x' ? mtx(o + w / 2, y, b) : mtx(b, y, o + w / 2), t = tone(0xb9ab9b, .8, .95); B.wall.add(bx3(ax === 'x' ? w + .004 : T, H, ax === 'x' ? T : w + .004), at(h + H / 2), t, .25); B.brick.add(bx3(ax === 'x' ? w * .8 : T * .7, .075, ax === 'x' ? T * .7 : w * .8), at(h + H + .03), tone(0x9a8478, .6, 1), 1.2); } o += w; } };
   side('x', x0, x1, z0 + T / 2); side('x', x0, x1, z1 - T / 2); side('z', z0, z1, x0 + T / 2); side('z', z0, z1, x1 - T / 2); const X = x1 - x0 < z1 - z0, L = X ? z1 - z0 : x1 - x0, W = X ? x1 - x0 : z1 - z0;
   for (let i = 0; i < L / 1.1; i++) { if (srand() < .35) continue; const o = -L / 2 + .6 + i * 1.1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, l = W * srand(.35, .75), s = srand() > .5 ? 1 : -1, a = s * (W / 2 - .2), b = a - s * l, y0 = h + srand(.2, 1), y1 = h + srand(-.1, 1.9), J = srand(-.4, .4); beam('wood', X ? [cx + a, y0, cz + o] : [cx + o, y0, cz + a], X ? [cx + b, y1, cz + o + J] : [cx + o + J, y1, cz + b], .07, tone(0x2a221c, .7, 1.3), 5); }
-  for (let i = 0; i < 4; i++) rubble(srand(x0 + 1, x1 - 1), srand(z0 + 1, z1 - 1), 1.1, .45, 14, h);
+  for (let i = 0; i < 4; i++) rubble(srand(x0 + 1, x1 - 1), srand(z0 + 1, z1 - 1), fl < h ? .8 : 1.1, fl < h ? .22 : .45, 14, fl);
 }
 
 /* ---------- cover, made of what an army leaves behind; the caller adds the collision box ---------- */
@@ -49,6 +49,11 @@ function bagWall(x, z, w, d, h) { // sandbags round the outside, closed on top
 }
 function blastWall(x, z, w, d, h) { // concrete barriers set end to end, with rubble between
   const X = w > d, L = Math.max(w, d), n = Math.max(1, Math.round(L / 1.55)), q = L / n, D = Math.min(w, d); for (let i = 0; i < n; i++) { const o = -L / 2 + (i + .5) * q; prop('concrete_road_barrier', x + (X ? o : srand(-.03, .03)), 0, z + (X ? srand(-.03, .03) : o), (X ? 0 : Math.PI / 2) + (srand() > .5 ? Math.PI : 0) + srand(-.03, .03), [q / 1.56, h / .80, D / .64], tone(0xffffff, .72, 1.05)); }
+}
+let _tw; function tWall(x, z, n, ax, h = 3.1) { // tall concrete blast walls set side by side, as at a checkpoint
+  if (!_tw) { const s = new THREE.Shape([[-.55, 0], [.55, 0], [.55, .16], [.20, .42], [.12, .62], [.09, 1], [-.09, 1], [-.12, .62], [-.20, .42], [-.55, .16]].map(([a, b]) => new THREE.Vector2(a, b > .5 ? b : b))); _tw = new THREE.ExtrudeGeometry(s, { depth: 1.46, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 }); _tw.translate(0, 0, -.73); const p = _tw.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y < .5 ? y : .42 + (y - .42) / .58 * (h - .42)); } _tw.computeVertexNormals(); }
+  for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.5, X = ax === 'x', m = mtx(x + (X ? o : srand(-.05, .05)), 0, z + (X ? srand(-.05, .05) : o), srand(-.012, .012), (X ? Math.PI / 2 : 0) + srand(-.02, .02), srand(-.012, .012)); B.conc.add(_tw, m, tone(0xcfc8ba, .82, 1.05), .5); for (const q of [-.4, .4]) beam('iron', v3(0, h - .01, q).applyMatrix4(m).toArray(), v3(0, h + .13, q).applyMatrix4(m).toArray(), .014, 0x4a3024, 5); if (srand() > .45) mark(m.clone().multiply(mtx(srand() > .5 ? .125 : -.125, srand(1.2, 2.3), 0, 0, Math.PI / 2, 0)), 1.3, 1.3, 2); }
+  const X = ax === 'x', L = n * 1.5; solid(x, h / 2, z, X ? L : .32, h, X ? .32 : L, 0xb8b0a2, 'concrete'); solid(x, .25, z, X ? L : 1.1, .5, X ? 1.1 : L, 0xb8b0a2, 'concrete');
 }
 function crates(x, z, w, d, h, ry = 0) { // boxes stacked to fill a space
   const X = w >= d, L = X ? w : d, D = X ? d : w, nl = Math.max(1, Math.round(L / 1.24)), nd = Math.max(1, Math.round(D / .52)), nh = Math.max(1, Math.round(h / .46)), G = mtx(x, 0, z, 0, ry, 0);

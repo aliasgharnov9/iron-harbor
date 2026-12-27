@@ -2,7 +2,7 @@
 // you hear what their team says: computer players call out where they are, and online you hear the real voices of the
 // other team, even when they talk to "only my team". They are warned, so they can keep quiet, or lie to you.
 const RADIO = { max: 2, time: 8 };
-const placeOf = p => { const a = Math.abs(p.x), n = p.z < 0 ? 'north' : 'south'; if (a < 8 && Math.abs(p.z) < 8) return 'the fountain'; if (Math.abs(p.z) > 33) return p.z > 0 ? 'the south base' : 'the north base'; if (a < 8) return 'the ' + n + ' end of the main street'; return `the ${p.x > 0 ? 'east' : 'west'} side` + (Math.abs(p.z) < 8 ? ' of the square' : ', ' + n); };
+const placeOf = p => { const a = Math.abs(p.x), n = p.z < 0 ? 'north' : 'south'; const own = p.x * p.z > 0; if (p.y > 2.6 && Math.abs(p.z) < 30) return a < 9 ? `the ${n} bridge` : own ? `the ${n} upstairs room` : `the ${n} roof`; if (a < 8 && Math.abs(p.z) < 8) return 'the fountain'; if (a > 12 && a < 17.2 && Math.abs(p.z) < 2.8) return `the ${p.x > 0 ? 'east' : 'west'} market`; if (Math.abs(p.z) > 33) return p.z > 0 ? 'the south base' : 'the north base'; if (a < 8) return 'the ' + n + ' end of the main street'; return `the ${p.x > 0 ? 'east' : 'west'} side` + (Math.abs(p.z) < 8 ? ' of the square' : ', ' + n); };
 const Radio = {
   n: 0, on: 0, leak: 0, next: 0, pings: [], used: 0,
   live: () => Game.mode === 'tdm' && Game.state !== 'menu',

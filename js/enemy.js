@@ -68,18 +68,18 @@ class Enemy {
   pose(dt) {
     const j = this.j, c = this.crouch, s = this.spd, run = clamp(s / 5), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), lx = this.vx * cy - this.vz * sy, lz = this.vx * sy + this.vz * cy, l = Math.hypot(lx, lz) || 1, mx = lx / l, mz = lz / l, mv = clamp(s / 1.2);
     const D = .60 - .19 * run, rate = s > .1 ? Math.max(4.8 + s * 1.05, s * D * 6.283 / 1.10) : 0; this.ph += dt * rate; const ph = this.ph, A = rate ? Math.min(.56, s * D * 3.1416 / rate) * mv : 0, V = this.lv ||= v3(), ax = this.la ||= v3(); /* D = part of a step the foot is planted; the step is as long as the ground covered, so feet do not slide */ if (dt > 0) { ax.x = damp(ax.x, clamp((this.vx - V.x) / dt, -14, 14), 6, dt); ax.z = damp(ax.z, clamp((this.vz - V.z) / dt, -14, 14), 6, dt); } V.set(this.vx, 0, this.vz); const alx = (ax.x * cy - ax.z * sy) * .014, alz = (ax.x * sy + ax.z * cy) * .014, hipY = clamp(mz >= -.2 ? mx : -mx, -1, 1) * .55 * mv + Math.sin(ph) * .14 * mv, t = Game.time, br = Math.sin(t * 1.7 + this.ph) * .004, aim = this.aim, bob = (.5 - .5 * Math.cos(2 * ph - 6.283 * D)) * (.022 + .030 * run) * mv, hurt = this.hurt;
-    const py = .912 - .38 * c - .045 * run - .02 + bob; j.pelvis.set(-Math.sin(ph) * .022 * mv * (1 - run * .5) + Math.sin(t * .6 + (this.seed ??= rand(0, 6.28))) * .012 * (1 - mv), py, -.03 * c); const lean = .07 + run * .20 * (mz > .3 ? 1 : .3) + c * .10 - hurt * .10, F = this.fl ||= v3(), tw = -.42 * aim - .1 + F.x * .5 - Math.sin(ph) * .10 * mv, up = v3(-Math.sin(ph) * .018 * mv + F.x * .55 + alx + mx * .06 * run, Math.cos(lean), Math.sin(lean) + F.z * .6 + alz); up.normalize(); F.multiplyScalar(Math.exp(-7 * dt));
+    const dip = this.dip = damp(this.dip || 0, 0, 5, dt), snap = this.snap = damp(this.snap || 0, 0, 9, dt), st0 = aim * (1 - c); const py = .912 - .38 * c - .045 * run - .02 + bob - .055 * st0 - .13 * dip; j.pelvis.set(-Math.sin(ph) * .022 * mv * (1 - run * .5) + Math.sin(t * .6 + (this.seed ??= rand(0, 6.28))) * .012 * (1 - mv), py, -.03 * c); const lean = .07 + run * .20 * (mz > .3 ? 1 : .3) + c * .10 - hurt * .10 + .09 * st0 * (1 - run) + dip * .30, F = this.fl ||= v3(), tw = -.42 * aim - .1 + F.x * .5 - Math.sin(ph) * .10 * mv, up = v3(-Math.sin(ph) * .018 * mv + F.x * .55 + alx + mx * .06 * run, Math.cos(lean), Math.sin(lean) + F.z * .6 + alz); up.normalize(); F.multiplyScalar(Math.exp(-7 * dt));
     j.spine.copy(j.pelvis).addScaledVector(up, .165); j.neck.copy(j.spine).addScaledVector(up, .40 + br); const X = v3(Math.cos(tw), 0, -Math.sin(tw)); X.addScaledVector(up, -X.dot(up)).normalize(); const Z = v3().crossVectors(X, up);
     for (const L of [1, -1]) {
       const k = L > 0 ? 'L' : 'R', hp = v3(L * .088 * Math.cos(hipY), -.04 + L * Math.sin(ph) * .012 * mv, -L * .088 * Math.sin(hipY)), f = ph + (L > 0 ? 0 : Math.PI); j['hi' + k].copy(j.pelvis).add(hp); j['sh' + k].copy(j.neck).addScaledVector(X, L * .200).addScaledVector(up, -.072);
-      const st = L > 0 ? .17 + .16 * c : -.17 - .20 * c, u = ((f / 6.283) % 1 + 1) % 1, on = u < D, w = on ? u / D : (u - D) / (1 - D), sw = w * w * (3 - 2 * w), swing = on ? A * (1 - 2 * w) : A * (2 * sw - 1), roll = (on ? smooth(.62, 1, w) * .5 : (1 - smooth(0, .5, w)) * .5) * mv, lift = (on ? roll * .10 : Math.sin(w * 3.1416) * (.07 + .22 * run) * (1.25 - .5 * w) + roll * .10) * mv, an = j['an' + k].set(L * (.13 + .03 * c) + mx * swing, .10 + lift + (L < 0 ? .06 * c * (1 - mv) : 0), st * (1 - mv) + mz * swing);
+      const st = L > 0 ? .17 + .16 * c + .05 * st0 : -.17 - .20 * c - .06 * st0, u = ((f / 6.283) % 1 + 1) % 1, on = u < D, w = on ? u / D : (u - D) / (1 - D), sw = w * w * (3 - 2 * w), swing = on ? A * (1 - 2 * w) : A * (2 * sw - 1), roll = (on ? smooth(.62, 1, w) * .5 : (1 - smooth(0, .5, w)) * .5) * mv, lift = (on ? roll * .10 : Math.sin(w * 3.1416) * (.07 + .22 * run) * (1.25 - .5 * w) + roll * .10) * mv, an = j['an' + k].set(L * (.13 + .03 * c + .025 * st0) + mx * swing, .10 + lift + (L < 0 ? .06 * c * (1 - mv) : 0), st * (1 - mv) + mz * swing);
       ik(j['hi' + k], an, LEN.th, LEN.sh, v3(L * .22 + Math.sin(hipY), .1, Math.cos(hipY)), j['kn' + k]); const tp = roll * 1.7 + (on ? 0 : Math.sin(w * 3.1416) * .75 * run - smooth(.7, 1, w) * .22) * mv + (L < 0 ? .5 * c * (1 - mv) : 0); j['to' + k].set(an.x + L * .03 + Math.sin(hipY) * .15 * Math.cos(tp), an.y - .065 - Math.sin(tp) * .12, an.z + Math.cos(tp) * Math.cos(hipY) * .17);
     }
     // weapon: shouldered when aiming, carried low otherwise
     const pit = this.pitch * aim - .55 * (1 - aim) + this.recoil * .05, yw = lerp(-.75, 0, aim) * -1, G = this.gun; G.position.copy(j.neck).addScaledVector(v3(lerp(-.02, -.115, aim), 0, 0), 1); G.position.y += lerp(-.33, -.085, aim) + Math.sin(ph * 2 - 1) * (.007 + .010 * run) * mv + br * 1.4; G.position.x += Math.sin(ph - .6) * .012 * mv; G.position.z += lerp(.20, .285, aim) - this.recoil * .035; if (hurt > 0) G.position.y -= hurt * .1;
     G.rotation.set(pit, Math.PI + yw, lerp(.35, 0, aim), 'YXZ'); G.updateMatrix(); const at = (x, y, z) => v3(x, y, z).applyMatrix4(G.matrix);
     j.wrR.copy(at(.015, -.072, .085)); j.wrL.copy(at(...(this.hold || [-.036, -.024, -.18]))); ik(j.shR, j.wrR, LEN.ua, LEN.fa, v3(-.75, -1, -.2), j.elR); ik(j.shL, j.wrL, LEN.ua, LEN.fa, v3(.55, -1, 0), j.elL); j.tiR.copy(j.wrR).add(at(0, -.05, .0).sub(at(.015, -.072, .085)).setLength(.1)); j.tiL.copy(j.wrL).add(at(.0, .035, -.32).sub(at(-.02, -.012, -.23)).setLength(.1));
-    j.top.copy(j.neck).add(v3(-.03 * aim, .28 * Math.cos(.05 + .1 * aim), .02 + .04 * aim)); this.grip = G.quaternion; this.orient(X, up, v3(Math.cos(hipY), 0, -Math.sin(hipY)), aim);
+    j.top.copy(j.neck).add(v3(-.03 * aim, .28 * Math.cos(.05 + .1 * aim), .02 + .04 * aim)); if (snap > .01) j.top.addScaledVector(F, .22 * snap).add(v3(0, -.03 * snap, -.05 * snap)); this.grip = G.quaternion; this.orient(X, up, v3(Math.cos(hipY), 0, -Math.sin(hipY)), aim);
   }
   orient(X, up, face, aim = 0) {
     const j = this.j, qC = basisQ(X, up, new THREE.Quaternion()), qP = basisQ(v3().subVectors(j.hiL, j.hiR), up, new THREE.Quaternion()), qH = face ? new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.pitch * .8 * aim + .04, 0, -.10 * aim)) : null, Q = [];
@@ -97,7 +97,7 @@ class Enemy {
   /* ---- ragdoll ---- */
   die(dir, force, head) {
     this.alive = false; this.hull.visible = false; this.dead = 0; if (force < 9) force *= .5; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
-    const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * 1.2 + rand(-.5, .5), 1.6, dir.z * 1.2 + rand(-.5, .5)); r.gw = rand(-3, 3); r.acc = 0; this.ragStep(.016);
+    const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * 1.2 + rand(-.5, .5), 1.6, dir.z * 1.2 + rand(-.5, .5)); r.gw = rand(-3, 3); { const g = this.gun.position, h = rayWorld(g.x, g.y + .1, g.z, 0, -1, 0, 20); r.gf = h ? h.p.y : 0; } r.acc = 0; this.ragStep(.016);
   }
   ragStep(dt) {
     const r = this.rag; r.acc = Math.min(r.acc + dt, .05); let mvd = 0;
@@ -111,27 +111,26 @@ class Enemy {
       r.still = mvd < .003 ? r.still + 1 : 0; if (this.dead > 5) r.still = 99;
     }
     for (const k of J) this.j[k].copy(r.p[k]); const j = this.j, up = v3().subVectors(j.neck, _a.copy(j.hiL).add(j.hiR).multiplyScalar(.5)).normalize(); this.orient(v3().subVectors(j.shL, j.shR), up.clone(), null);
-    const G = this.gun; if (G.position.y > .05) { r.gv.y -= 9.8 * dt; G.position.addScaledVector(r.gv, dt); G.rotateX(r.gw * dt); G.rotateZ(r.gw * .6 * dt); if (G.position.y <= .05) { G.position.y = .05; const y = new THREE.Euler().setFromQuaternion(G.quaternion, 'YXZ').y; G.rotation.set(0, y, Math.PI / 2, 'YXZ'); Audio3.metal(G.position); } }
+    const G = this.gun; if (G.position.y > r.gf + .05) { r.gv.y -= 9.8 * dt; G.position.addScaledVector(r.gv, dt); G.rotateX(r.gw * dt); G.rotateZ(r.gw * .6 * dt); if (G.position.y <= r.gf + .05) { G.position.y = r.gf + .05; const y = new THREE.Euler().setFromQuaternion(G.quaternion, 'YXZ').y; G.rotation.set(0, y, Math.PI / 2, 'YXZ'); Audio3.metal(G.position); } }
   }
 
-  hitTest(o, d, max) { // ray vs body capsules
-    let best = null; const t1 = v3(), w = this.w, cap = (a, b, r, part) => { const u = v3().subVectors(b, a), v = v3().subVectors(o, a), A = u.dot(u), B = u.dot(d), D = u.dot(v), E = d.dot(v), den = A - B * B; let sc = den < 1e-6 ? 0 : clamp((D - B * E) / den), t = B * sc - E; if (t < 0) return; t1.copy(o).addScaledVector(d, t); sc = clamp(v3().subVectors(t1, a).dot(u) / A); const q = v3().copy(a).addScaledVector(u, sc); t = v3().subVectors(q, o).dot(d); if (t < 0) return; t1.copy(o).addScaledVector(d, t); const ds = t1.distanceTo(q); if (ds < r) { const T = t - Math.sqrt(r * r - ds * ds) * .8; if (T < max && (!best || T < best.t)) best = { t: T, part, e: this }; } };
-    if (v3().subVectors(this.pos, o).cross(d).length() > 2.6) return null; const h = w.neck.clone().lerp(w.top, .3), k = this.root.scale.x; cap(h, w.top.clone().lerp(w.neck, .15), .125 * k, 'head'); cap(w.pelvis, w.neck.clone().lerp(w.spine, .12), .20 * k, 'torso'); for (const s of 'LR') { cap(w['hi' + s], w['kn' + s], .095, 'leg'); cap(w['kn' + s], w['an' + s], .075, 'leg'); cap(w['sh' + s], w['el' + s], .065, 'arm'); cap(w['el' + s], w['wr' + s], .055, 'arm'); } return best;
+  hitTest(o, d, max) { // ray against the body: cpp/gunplay.hpp
+    if (v3().subVectors(this.pos, o).cross(d).length() > 2.6) return null; const r = rayBody(this.w, this.root.scale.x, o, d, max); if (r) r.e = this; return r;
   }
-  flinch(d, n) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = Math.min(.5, n * .009); (this.fl ||= v3()).x += (d.x * c - d.z * s) * k; this.fl.z += (d.x * s + d.z * c) * k; this.fl.clampLength(0, .6); }
+  flinch(d, n, part) { if (part === 'leg') this.dip = Math.min(1, (this.dip || 0) + n * .014); if (part === 'head') this.snap = 1; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = Math.min(.5, n * .009); (this.fl ||= v3()).x += (d.x * c - d.z * s) * k; this.fl.z += (d.x * s + d.z * c) * k; this.fl.clampLength(0, .6); }
   damage(n, dir, part, force = 4) {
-    if (!this.alive) return false; this.flinch(dir, n); this.hp -= n; this.hurt = Math.min(1, this.hurt + n / 90); this.lastSeen = 0; if (this.hp <= 0) { this.die(dir, force, part === 'head'); Game.onKill(this, part); return true; } if (!this.heavy && n > 30 && Math.random() < .4) { this.stag = .28; this.burst = 0; } if (this.state === 'shoot' && Math.random() < .35) this.t = 0; return false;
+    if (!this.alive) return false; this.flinch(dir, n, part); this.hp -= n; this.hurt = Math.min(1, this.hurt + n / 90); this.lastSeen = 0; if (this.hp <= 0) { this.die(dir, force, part === 'head'); Game.onKill(this, part); return true; } if (!this.heavy && n > 30 && Math.random() < .4) { this.stag = .28; this.burst = 0; } if (this.state === 'shoot' && Math.random() < .35) this.t = 0; return false;
   }
 
   /* ---- AI ---- */
   chooseSpot() {
     const T = this.T, P = Player.pos; let best = null, bs = -1e9; const eye = v3(P.x, P.y + Player.eye, P.z);
-    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = rand(T.range[0], T.range[1]), p = v3(P.x + Math.cos(a) * r, 0, P.z + Math.sin(a) * r); if (Math.abs(p.x) > 50 || Math.abs(p.z) > 50) continue; const ni = navI(p.x, p.z); if (nav[ni]) continue; const vis = losClear(v3(p.x, 1.5, p.z), eye), low = losClear(v3(p.x, .7, p.z), eye); let s = -this.pos.distanceTo(p) * .55 + rand(0, 5); if (vis) s += 14; if (vis && !low) s += 9; for (const e of Game.enemies) if (e !== this && e.alive && e.pos.distanceTo(p) < 4) s -= 9; if (s > bs) { bs = s; best = p; best.cover = vis && !low; } }
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = rand(T.range[0], T.range[1]), p = v3(P.x + Math.cos(a) * r, 0, P.z + Math.sin(a) * r); if (Math.abs(p.x) > 50 || Math.abs(p.z) > 50) continue; if (!Core.open(p.x, p.z)) continue; const vis = losClear(v3(p.x, 1.5, p.z), eye), low = losClear(v3(p.x, .7, p.z), eye); let s = -this.pos.distanceTo(p) * .55 + rand(0, 5); if (vis) s += 14; if (vis && !low) s += 9; for (const e of Game.enemies) if (e !== this && e.alive && e.pos.distanceTo(p) < 4) s -= 9; if (s > bs) { bs = s; best = p; best.cover = vis && !low; } }
     return best || P.clone();
   }
   update(dt) {
     if (this.rag) { this.dead += dt; this.ragStep(dt); if (this.dead > 14) { this.root.position.y -= dt * .25; } if (this.dead > 17) { this.used = false; this.root.visible = false; } return; }
-    const P = Player.pos, eye = v3(P.x, P.y + Player.eye - .12, P.z), T = this.T, me = v3(this.pos.x, 1.55 - .45 * this.crouch, this.pos.z), dist = Math.hypot(P.x - this.pos.x, P.z - this.pos.z); this.t -= dt; this.losT -= dt; this.lastSeen += dt; this.stag -= dt; this.recoil = damp(this.recoil, 0, 18, dt); this.hurt = damp(this.hurt, 0, 6, dt);
+    const P = Player.pos, eye = v3(P.x, P.y + Player.eye - .12, P.z), T = this.T, me = v3(this.pos.x, this.pos.y + 1.55 - .45 * this.crouch, this.pos.z), dist = Math.hypot(P.x - this.pos.x, P.z - this.pos.z); this.t -= dt; this.losT -= dt; this.lastSeen += dt; this.stag -= dt; this.recoil = damp(this.recoil, 0, 18, dt); this.hurt = damp(this.hurt, 0, 6, dt);
     if (this.losT <= 0) { this.losT = .18; this.los = Player.alive && dist < 60 && losClear(me, eye); } if (this.los) { this.lastSeen = 0; this.seen += dt; } else this.seen = Math.max(0, this.seen - dt * 2);
     let sp = 0, face = null;
     if (this.state === 'move') {
@@ -141,7 +140,7 @@ class Enemy {
     } else { if (this.t < 0 || (this.lastSeen > 1.6 && this.t < 2)) { this.state = 'move'; this.path = null; } }
     if (sp === 0 || this.stag > 0) { this.vx = damp(this.vx, 0, 9, dt); this.vz = damp(this.vz, 0, 9, dt); } this.spd = Math.hypot(this.vx, this.vz);
     for (const e of Game.enemies) if (e !== this && e.alive) { const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, d = Math.hypot(dx, dz); if (d < .8 && d > .01) { this.pos.x += dx / d * dt * 1.5; this.pos.z += dz / d * dt * 1.5; } }
-    this.pos.x += this.vx * dt; this.pos.z += this.vz * dt; for (const b of boxes) if (!b.off && b.y0 < 1.6 && b.y1 > .3) pushOut(this.pos, b, .3);
+    Core.moveBody(this, false, dt);
     if (face === null) face = Math.atan2(P.x - this.pos.x, P.z - this.pos.z); let dy = ((face - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; this.yaw += dy * (1 - Math.exp(-8 * dt)); this.crouch = damp(this.crouch, this.wantCrouch, 7, dt); const wa = this.los || this.lastSeen < 2.5 ? 1 : 0; this.aim = damp(this.aim, wa, 8, dt); this.pitch = damp(this.pitch, Math.atan2(eye.y - me.y, dist), 8, dt);
     // shooting
     this.fire -= dt; const react = this.type === 'rusher' ? .35 : .6;
@@ -154,8 +153,4 @@ class Enemy {
     const o = v3(Player.pos.x, Player.pos.y + .2, Player.pos.z), tca = (o.x - m.x) * d.x + (o.z - m.z) * d.z, hl = Math.hypot(d.x, d.z), T = tca / (hl * hl), cx = m.x + d.x * T - o.x, cz = m.z + d.z * T - o.z, y = m.y + d.y * T; if (T > 0 && T < tw && Math.hypot(cx, cz) < .30 && y > Player.pos.y && y < Player.pos.y + Player.eye + .15) { FX.tracer(m, m.clone().addScaledVector(d, T)); Player.hurt(this.T.dmg * rand(.8, 1.2), this.pos); return; }
     const e = m.clone().addScaledVector(d, tw); FX.tracer(m, e); if (hh) FX.impact(hh.p, hh.n, hh.mat, hh.box); if (T > 0 && T < tw && Math.hypot(cx, cz) < 1.6) Audio3.whiz(cx, cz);
   }
-}
-function pushOut(p, b, r) { // circle vs box in XZ
-  const nx = clamp(p.x, b.x0, b.x1), nz = clamp(p.z, b.z0, b.z1), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= r) return false; if (d > 1e-5) { p.x = nx + dx / d * r; p.z = nz + dz / d * r; return true; }
-  const e = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = Math.min(...e); if (m === e[0]) p.x = b.x0 - r; else if (m === e[1]) p.x = b.x1 + r; else if (m === e[2]) p.z = b.z0 - r; else p.z = b.z1 + r; return true;
 }

@@ -1,8 +1,17 @@
 // Pieces of the coastal town: houses with stone trim, tiled roofs, balconies and shutters, street furniture, plants.
-const COOL = [0xd9d6cf, 0xc9c4b8, 0xc2c6c6, 0xdcd4c6, 0xb4b0a8, 0xd0c8b8], WARM = [0xd8c7aa, 0xc6b294, 0xd9cdb8, 0xbca68c, 0xc8b8a2, 0xbfb4a2], SHUT = [0x4a4f4a, 0x5a4a3a, 0x43474a, 0x5c5044, 0x4c4238, 0x50564c], STONE = 0xa39a8c, TILE = 0xb0a49a;
+const COOL = [0xd2d6d4, 0x9db0b8, 0xdcd5c4, 0xc9b89c, 0xbcc0b4, 0xb0b79f], WARM = [0xdcc49a, 0xcc9f68, 0xe0cfb0, 0xb99878, 0xcfb096, 0xc49a80], SHUT = [0x4a4f4a, 0x5a4a3a, 0x43474a, 0x5c5044, 0x4c4238, 0x50564c], STONE = 0xa39a8c, TILE = 0xb0a49a;
 const bx3 = (w, h, d) => new THREE.BoxGeometry(w, h, d), sp = a => a[Math.floor(srand(0, a.length))], tone = (c, a = .85, b = 1.12) => new THREE.Color(c).multiplyScalar(srand(a, b));
 const _box = bx3(1, 1, 1), bar = (g, m, w, h, d, c, uv = .5) => B[g].add(_box, m.clone().scale(v3(w, h, d)), c, uv); // quick box
 function wallP(x0, z0, x1, z1, y0, y1, c) { const w = x1 - x0, h = y1 - y0, d = z1 - z0; B.wall.add(rbox(w, h, d, .03), mtx((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c, .25); solid((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, w, h, d, c, 'concrete'); }
+
+// a wall with real openings: holes are [from, to, bottom, top]; ax 'x' runs along x, 'z' along z; k turns the map's half round
+function openWall(W, ax, c, t, a0, a1, y0, y1, col, holes = []) {
+  const put = (a, b, lo, hi, C = c, T = t) => { if (b - a > .01 && hi - lo > .01) ax === 'x' ? W(a, C, b, C + T, lo, hi, col) : W(C, a, C + T, b, lo, hi, col); }; let o = a0;
+  for (const [a, b, lo, hi] of holes) { put(o, a, y0, y1); put(a, b, y0, lo); put(a, b, hi, y1); o = b; } put(o, a1, y0, y1);
+}
+function trims(k, ax, c, t, holes) { // stone frames round the openings
+  for (const [a, b, lo, hi] of holes) { const m = (a + b) / 2, z = c + t / 2, at = (o, y) => ax === 'x' ? mtx(k * o, y, k * z) : mtx(k * z, y, k * o, 0, Math.PI / 2, 0); for (const s of [a - .08, b + .08]) B.stone.add(rbox(.18, hi - lo + .02, t + .12, .015), at(s, (lo + hi) / 2), tone(STONE, .88, 1.02), .6); B.stone.add(rbox(b - a + .5, .20, t + .14, .015), at(m, hi + .1), tone(STONE, .9, 1), .6); if (lo > .5) B.stone.add(rbox(b - a + .44, .09, t + .26, .015), at(m, lo + .02), STONE, .6); }
+}
 
 /* ---------- plants: hundreds of small leaves around a dark core ---------- */
 const _core = new THREE.IcosahedronGeometry(1, 1);
@@ -64,8 +73,8 @@ function roofP(x0, z0, x1, z1, y, h, f) { // hipped roof with tiles
   B.wood.add(bx3(w - .1, .07, d - .1), mtx((X0 + X1) / 2, y - .05, (Z0 + Z1) / 2), 0x9a6a44, .8); for (const k of f) { const X = k === 'n' || k === 's', L = (X ? w : d) - .5, n = Math.round(L / .55); for (let i = 0; i <= n; i++) { const t = -L / 2 + i * L / n; X ? bar('wood', mtx((X0 + X1) / 2 + t, y - .15, k === 's' ? Z1 - .24 : Z0 + .24), .09, .13, .42, 0x7e5434) : bar('wood', mtx(k === 'e' ? X1 - .24 : X0 + .24, y - .15, (Z0 + Z1) / 2 + t), .42, .13, .09, 0x7e5434); } }
 }
 let _shopN = 0;
-function house(x0, z0, x1, z1, h, col, { y = 0, f = '', shut = sp(SHUT), shop = 0 } = {}) {
-  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, C = tone(col, .94, 1.04), arch = srand() > .45, rich = srand() > .35; B.wall.add(rbox(w, h - y, d, .03), mtx(cx, (h + y) / 2, cz), C, .25); solid(cx, (h + y) / 2, cz, w, h - y, d, col, 'concrete'); const ruin = srand() < .45; if (ruin) brokenTop(x0, z0, x1, z1, h); else roofP(x0, z0, x1, z1, h + .10, Math.min(w, d) * .20, f);
+function house(x0, z0, x1, z1, h, col, { y = 0, f = '', shut = sp(SHUT), shop = 0, flat } = {}) {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, C = tone(col, .94, 1.04), arch = srand() > .45, rich = srand() > .35; B.wall.add(rbox(w, h - y, d, .03), mtx(cx, (h + y) / 2, cz), C, .25); solid(cx, (h + y) / 2, cz, w, h - y, d, col, 'concrete'); const ruin = flat || srand() < .45; if (flat); else if (ruin) brokenTop(x0, z0, x1, z1, h); else roofP(x0, z0, x1, z1, h + .10, Math.min(w, d) * .20, f);
   if (!ruin) { const px = cx + srand(-.2, .2) * w, pz = cz + srand(-.2, .2) * d; B.wall.add(rbox(.7, 2.2, .7, .02), mtx(px, h + 1.3, pz), 0xa09484, .4); B.tile.add(rbox(.9, .1, .9, .02), mtx(px, h + 2.4, pz), TILE); for (const s of [-1, 1]) B.tile.add(cylG(.09, .11, .3, 8), mtx(px + s * .17, h + 2.58, pz), TILE); }
   for (const k of f) {
     const X = k === 'e' || k === 'w', L = X ? d : w, m0 = k === 's' ? mtx(cx, 0, z1) : k === 'n' ? mtx(cx, 0, z0, 0, Math.PI, 0) : k === 'e' ? mtx(x1, 0, cz, 0, Math.PI / 2, 0) : mtx(x0, 0, cz, 0, -Math.PI / 2, 0), n = Math.max(1, Math.floor(L / 2.75)), q = L / n, door = Math.floor(srand(0, n)), at = (X, Y, Z, rx = 0) => m0.clone().multiply(mtx(X, Y, Z, rx)), fls = []; for (let fl = y ? 1 : 0; .95 + fl * 2.95 + 1.5 < h - .35; fl++) fls.push(fl);

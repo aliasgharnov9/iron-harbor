@@ -21,7 +21,7 @@ const Gyro = {
     const a = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), x = c * r.alpha - s * r.beta, y = s * r.alpha + c * r.beta, k = dt * Math.PI / 180;
     const soft = v => Math.abs(v) < .6 ? 0 : v - Math.sign(v) * .6; Input.gx += soft(y) * k; Input.gy += soft(x) * k; // ignores hand tremor below 0.6 degrees per second
   },
-  apply() { const w = WEAPONS[Player.cur], k = Input.gsens * lerp(1, clamp(w.fov / 60, .5, 1), Player.ads); if (Player.alive) { Player.yaw += Input.gx * k; Player.pitch = clamp(Player.pitch + Input.gy * k, -1.5, 1.5); } Input.gx = Input.gy = 0; }
+  apply() { const w = WEAPONS[Player.cur], k = Input.gsens * lerp(1, clamp(Player.sight() / 60, w.zoom ? .28 : .5, 1), Player.ads); if (Player.alive) { Player.yaw += Input.gx * k; Player.pitch = clamp(Player.pitch + Input.gy * k, -1.5, 1.5); } Input.gx = Input.gy = 0; }
 };
 
 /* ---------- aim assist: slows the view over a visible target and helps gently while aiming ---------- */
@@ -58,7 +58,7 @@ function bindTouch() {
   const up = e => { if (e.pointerId === jid) rest(); looks.delete(e.pointerId); }; for (const k of ['pointerup', 'pointercancel']) T.addEventListener(k, up);
   // every button on the right can also be dragged to turn the view, so one thumb can fire and aim together
   const btn = (id, down, release, drag = true) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch { } b.classList.add('hit'); if (drag) looks.set(e.pointerId, [e.clientX, e.clientY]); down(); }); b.addEventListener('pointermove', e => { e.stopPropagation(); look(e); }); const end = e => { e.stopPropagation(); b.classList.remove('hit'); looks.delete(e.pointerId); release?.(); }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); };
-  let held = 0; const fire = () => { held++; Input.fire = true; buzz(8); }, stop = () => { held = Math.max(0, held - 1); if (!held) Input.fire = false; }; btn('tfire', fire, stop); btn('tfire2', fire, stop); btn('tads', () => { Input.ads = !Input.ads; }); btn('tjump', () => { KEY.Space = true; }, () => { KEY.Space = false; }); btn('tcrouch', () => { Player.crouch = !Player.crouch; Input.lock = false; if (jid === null) rest(); });
+  let held = 0; const fire = () => { held++; Input.fire = true; buzz(8); }, stop = () => { held = Math.max(0, held - 1); if (!held) Input.fire = false; }; btn('tfire', fire, stop); btn('tfire2', fire, stop); btn('tads', () => { WEAPONS[Player.cur].zoom && !Player.gOn ? Player.aim(true) : Input.ads = !Input.ads; }); btn('tjump', () => { KEY.Space = true; }, () => { KEY.Space = false; }); btn('tcrouch', () => { Player.crouch = !Player.crouch; Input.lock = false; if (jid === null) rest(); });
   btn('trel', () => Player.reload()); btn('tnade', () => Player.pickNade()); btn('tradio', () => Radio.use(), null, false); btn('tpause', () => Game.pause(), null, false); btn('tgyro', () => setGyro(Input.gyro === 'off' ? store.get('gyroOn', 'always') : 'off', true), null, false);
   for (const k of ['prim', 'sec']) { const b = document.createElement('button'), n = document.createElement('span'), a = document.createElement('b'); b.id = 'slot-' + k; b.append(n, a); $('slots').append(b); btn(b.id, () => Player.switchTo(Player[k]), null, false); } $('tbuy').onclick = () => Buy.show();
   // settings

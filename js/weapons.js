@@ -6,7 +6,7 @@ const WEAPONS = {
 };
 const GMAT = {}; let bodyMats = {};
 function initGunMats() {
-  GMAT.metal = mat({ tex: 'gun', kind: 'gun', metal: .9, rough: .52, ns: .5, envMapIntensity: 1.5 }); GMAT.metal.color.setScalar(2.1); GMAT.poly = mat({ tex: 'gun', kind: 'gunpoly', metal: 0, rough: .92, ns: 1.1 }); GMAT.steel = mat({ tex: 'gun', kind: 'gun', metal: 1, rough: .36, ns: .35, envMapIntensity: 1.5 }); GMAT.steel.color.setScalar(1.7); GMAT.wood = mat({ tex: 'gun', kind: 'gunwood', metal: 0, rough: .5, ns: .4, envMapIntensity: 1.2 }); GMAT.glass = new THREE.MeshStandardMaterial({ color: 0x335566, roughness: .02, metalness: .2, transparent: true, opacity: .10, envMapIntensity: 1.5, depthWrite: false });
+  GMAT.metal = mat({ tex: 'gun', kind: 'gun', metal: .9, rough: .60, ns: .6, envMapIntensity: 1.25 }); GMAT.metal.color.setScalar(1.6); GMAT.poly = mat({ tex: 'gun', kind: 'gunpoly', metal: 0, rough: .92, ns: 1.1 }); GMAT.steel = mat({ tex: 'gun', kind: 'gun', metal: 1, rough: .40, ns: .4, envMapIntensity: 1.35 }); GMAT.steel.color.setScalar(1.45); GMAT.wood = mat({ tex: 'gun', kind: 'gunwood', metal: 0, rough: .5, ns: .4, envMapIntensity: 1.2 }); GMAT.glass = new THREE.MeshStandardMaterial({ color: 0x335566, roughness: .02, metalness: .2, transparent: true, opacity: .10, envMapIntensity: 1.5, depthWrite: false });
 }
 const mkGun = () => ({ metal: new Builder(), poly: new Builder(), steel: new Builder(), wood: new Builder() });
 function finish(b, parent) { for (const k in b) if (b[k].P.length) { const m = b[k].mesh(GMAT[k]); parent.add(m); } return parent; }
@@ -108,6 +108,6 @@ async function buildWeapons(step) {
     const n = nadeModel(), g = new THREE.Group(), left = new THREE.Group(); g.add(n.g, left); g.visible = false; VM.root.add(g); VM.nade = { g, left, ...{ body: n.g, lever: n.lever, pin: n.pin } }; VM.nadeModel = n.g.clone(); VM.nadeModel.traverse(o => { o.castShadow = o.isMesh; });
     add(g, hand('R', [0, -.004, 0], [-.15, .35, -.92], [1, .1, .1], [.15, -.24, .38], .042)); await step(); add(left, hand('L', [-.040, .046, .004], [.75, .35, -.55], [-.4, .9, 0], [-.26, -.22, .32], .026, .11)); await step();
   }
-  buildArmoury(mk); realGuns(); stamps(); await step();
+  buildArmoury(mk); realGuns(); detailedGuns(); stamps(); await step();
   VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
 }

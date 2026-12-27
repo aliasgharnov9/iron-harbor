@@ -97,7 +97,7 @@ class Enemy {
   /* ---- ragdoll ---- */
   die(dir, force, head) {
     this.alive = false; this.hull.visible = false; this.dead = 0; if (force < 9) force *= .5; this.world(); const r = this.rag = { p: {}, o: {}, still: 0 }, s = this.root.scale.x; for (const k of J) { const p = r.p[k] = this.w[k].clone(), hi = p.y / 1.8, f = force * (head ? (k === 'top' || k === 'neck' ? 1.6 : .35) : .35 + hi * .75); r.o[k] = p.clone().sub(v3(this.vx * .016 + dir.x * f * .016 + rand(-.004, .004), Math.max(dir.y, -.1) * f * .010, this.vz * .016 + dir.z * f * .016 + rand(-.004, .004))); } r.s = s;
-    const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * 1.2 + rand(-.5, .5), 1.6, dir.z * 1.2 + rand(-.5, .5)); r.gw = rand(-3, 3); { const g = this.gun.position, h = rayWorld(g.x, g.y + .1, g.z, 0, -1, 0, 20); r.gf = h ? h.p.y : 0; } r.acc = 0; this.ragStep(.016);
+    const m = this.gun.matrixWorld.clone(); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.updateMatrixWorld(true); m.decompose(this.gun.position, this.gun.quaternion, this.gun.scale); r.gv = v3(dir.x * .7 + rand(-.3, .3), .25, dir.z * .7 + rand(-.3, .3)); r.gw = rand(-2, 2); { const g = this.gun.position, h = rayWorld(g.x, g.y + .1, g.z, 0, -1, 0, 20); r.gf = h ? h.p.y : 0; } r.acc = 0; this.ragStep(.016);
   }
   ragStep(dt) {
     const r = this.rag; r.acc = Math.min(r.acc + dt, .05); let mvd = 0;

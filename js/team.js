@@ -66,13 +66,13 @@ const Team = {
   start() { // against the computer
     Player.team = 0; this.bots = []; const n = coarse() ? TDM.size - 1 : TDM.size; for (let i = 0; i < n * 2 - 1; i++) { const b = new Bot(NAMES[i], i < n - 1 ? 0 : 1); this.bots.push(b); Game.enemies.push(b); } this.match();
   },
-  match() { Radio.reset(); this.score = [0, 0]; this.over = 0; Net.k = Net.d = 0; Player.k = Player.d = 0; Medal.reset(); Player.fresh(); for (const b of this.bots) { b.k = b.d = 0; b.place(); } this.spawnMe(); this.phase(); },
+  match() { Radio.reset(); Replay.reset(); this.score = [0, 0]; this.over = 0; Net.k = Net.d = 0; Player.k = Player.d = 0; Medal.reset(); Player.fresh(); for (const b of this.bots) { b.k = b.d = 0; b.place(); } this.spawnMe(); this.phase(); },
   phase() { this.buyT = TDM.buy; banner('Buy phase', 'Choose your weapons. First team to ' + this.limit() + ' kills wins'); Buy.show(); },
   spawnMe() { const p = this.spawnPoint(Player.team); Player.reset(); Player.pos.copy(p); Player.yaw = Player.team ? Math.PI : 0; Net.safe = 1.5; this.resp = 0; Post.damage = Post.hurt = 0; hudHealth(); hudMoney(); },
   pay(n) { Player.money = Math.min(TDM.cap, Player.money + n); hudMoney(n); },
   kill(by, v, part) {
     if (by) { this.score[by.team]++; by.k++; } v.d++; const mine = by === Player, n = a => a === Player ? this.name : a.name; Medal.row(by ? n(by) : '', n(v), part === 'blast' ? 'nade' : mine ? Player.cur : by?.wpn, part, mine || v === Player, by ? by.team === Player.team : v.team === Player.team);
-    if (mine) { Radio.take(); Medal.kill(part); this.pay(TDM.kill + (part === 'head' ? TDM.head : 0)); buzz(25); if (part === 'blast') { hitmark(true); Audio3.play('head', .6, .8); } } if (v !== Player && Math.random() < .4) Game.drop(v.pos); this.check();
+    if (mine) { Radio.take(); Medal.kill(part); Replay.kill(v, part); this.pay(TDM.kill + (part === 'head' ? TDM.head : 0)); buzz(25); if (part === 'blast') { hitmark(true); Audio3.play('head', .6, .8); } } if (v !== Player && Math.random() < .4) Game.drop(v.pos); this.check();
   },
   died(by) { this.resp = TDM.respawn; this.pay(TDM.death); this.kill(by ? by.e : null, Player, by ? by.part : 'blast'); if (!this.over) banner(by ? 'Killed by ' + by.e.name : 'You blew yourself up', (by ? Medal.report(by.e.name, by.part === 'blast' ? 'nade' : by.e.wpn, by.e.fromMe) : '') + 'Back in ' + TDM.respawn + ' seconds. ' + (Input.touch ? 'Tap Buy to change weapons' : `Press ${Keys.label('KeyB')} to buy`)); },
   check() { if (Net.on || this.over) return; const w = this.score.findIndex(s => s >= this.limit()); if (w >= 0) this.finish(w); },

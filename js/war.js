@@ -1,9 +1,9 @@
 // The battlefield: scanned surfaces and objects (Poly Haven, CC0), rubble, blast marks, wrecks, fires and smoke.
-const PROP = {}, SURFACES = { brick: 1, tile: 1, tin: 1 };
+const PROP = {}, SURFACES = { brick: 1, tile: 1, tin: 1, plaster: 1, cobble: 1, debris: 0 };
 async function loadWar() { // everything at once: most of the time is waiting for the files
   const jobs = [], own = f => jobs.push(f()); 
   for (const [n, u] of [['gwood', 'tWood'], ['gsteel', 'tSteel']]) own(async () => { const t = await picture(`war/${n}.webp`, n === 'gwood', true); t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; U[u].value = t; });
-  for (const n in SURFACES) own(async () => { const [map, normalMap, orm] = await Promise.all([picture(`war/${n}.webp`, true, true), ...(SURFACES[n] ? [picture(`war/${n}_n.webp`, false, true), picture(`war/${n}_a.webp`, false, true)] : [])]); TEX[n] = { map, normalMap, orm }; });
+  for (const n in SURFACES) own(async () => { const [map, normalMap, orm] = await Promise.all([picture(`war/${n}.webp`, true, true), ...(SURFACES[n] ? [picture(`war/${n}_n.webp`, false, true), picture(`war/${n}_a.webp`, false, true)] : [])]); TEX[n] = { map, normalMap, orm }; if (n === 'plaster') for (const t of [map, normalMap, orm]) t.repeat.set(1.6, 1.6); if (n === 'cobble') { const t = U.tGrit.value = map.clone(); t.anisotropy = 2; t.needsUpdate = true; } if (n === 'debris') { map.anisotropy = 2; U.tDebris.value = map; } });
   own(async () => {
     const b = await new Response((await get('war/props.bin' + V)).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), h = new Uint32Array(b, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h))), o = 4 + h, looks = {};
     await Promise.all([...new Set(Object.keys(H).map(k => k.split('/')[0] + (k.endsWith('_b') && /rifle/.test(k) ? '_b' : '')))].map(async k => { const [map, normalMap, orm] = await Promise.all(['', '_n', '_a'].map((e, i) => picture(`war/${k}${e}.webp`, !i, true, coarse(), false))); looks[k] = { map, normalMap, orm }; }));

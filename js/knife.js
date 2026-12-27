@@ -24,10 +24,10 @@ const Knife = {
   go(P, k) { this.kind = k; this.t = 0; this.done = false; this.want = 0; this.n++; P.look = 0; P.trig = true; Moves.dT = 1; Audio3.play('swish', k === 'stab' ? .42 : .34, k === 'stab' ? .82 : rand(1, 1.14), null, .02); if (Net.on) { const f = camera.getWorldDirection(v3()); Net.push('s', 'knife', f.x, f.y, f.z); } },
   strike(P, K) {
     const o = camera.position.clone(), q = v3(); let best = null, wall = null; const side = this.n % 2 ? 1 : -1;
-    for (const a of K.fan) { q.set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(camera.quaternion); const h = rayWorld(o.x, o.y, o.z, q.x, q.y, q.z, K.reach), t = h ? h.t : K.reach; if (h && (!wall || Math.abs(a) < .01)) wall = { h, d: q.clone() }; for (const e of Game.enemies) if (e.alive && !e.ally) { const r = e.hitTest(o, q, t); if (r && (!best || r.t < best.t)) best = { t: r.t, e: r.e, d: q.clone() }; } }
+    for (const a of K.fan) { q.set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(camera.quaternion); const h = rayWorld(o.x, o.y, o.z, q.x, q.y, q.z, K.reach), t = h ? h.t : K.reach; if (h && (!wall || Math.abs(a) < .01)) wall = { h: { ...h }, d: q.clone() }; for (const e of Game.enemies) if (e.alive && !e.ally) { const r = e.hitTest(o, q, t); if (r && (!best || r.t < best.t)) best = { t: r.t, e: r.e, d: q.clone() }; } }
     if (best) {
       const e = best.e, back = Math.sin(e.yaw) * best.d.x + Math.cos(e.yaw) * best.d.z > .45 * Math.hypot(best.d.x, best.d.z), kill = e.damage(K.dmg * (back ? 3 : 1), best.d, 'torso', 4); FX.blood(o.addScaledVector(best.d, best.t), best.d); Game.hits++; hitmark(kill, back); Audio3.play('cut', .75, rand(.92, 1.08), null, .03); Audio3.play('thud', .35, 1.3); P.krx -= .010; P.kry += .008 * side; Moves.jv += 1.2; buzz(18); FX.shake = Math.max(FX.shake, .10);
-    } else if (wall) { const h = wall.h, at = h.p; FX.impact(at, v3(h.nx, h.ny, h.nz), h.mat, h.box); Audio3.play(h.mat === 'metal' ? 'metal' : 'scrape', h.mat === 'metal' ? .30 : .5, rand(.95, 1.25), at, .06); P.krx += .006; Moves.jv += 1.6; }
+    } else if (wall) { const h = wall.h, at = h.p; FX.impact(at, v3(h.nx, h.ny, h.nz), h.mat, h.box, true); Marks.swing(o, wall.d, K.reach + .1, side, this.kind === 'stab'); Audio3.play(h.mat === 'metal' ? 'metal' : 'scrape', h.mat === 'metal' ? .30 : .5, rand(.95, 1.25), at, .06); P.krx += .006; Moves.jv += 1.6; }
     Game.shots++; Team.noise(P.pos, P.team, 6);
   },
 };

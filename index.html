@@ -20,7 +20,7 @@ h1{font-weight:800;font-size:clamp(64px,min(13vw,25vh),190px);line-height:.8;let
 .panel{position:absolute;inset:0;display:none;pointer-events:auto;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 [data-state=load] #load,[data-state=menu] #menu,[data-state=pause] #pause,[data-state=over] #over{display:flex}
 :root{--l:max(6vmin,env(safe-area-inset-left));--r:max(6vmin,env(safe-area-inset-right));--b:max(5vmin,env(safe-area-inset-bottom))}
-#cover{position:absolute;inset:0;background:#17191b url(img/cover.jpg?v=8) 72% 50%/cover;opacity:0;visibility:hidden;transition:opacity 1.1s,visibility 1.1s}[data-state=load] #cover{opacity:1;visibility:visible;animation:push 40s ease-out both}@keyframes push{from{transform:scale(1.09)}to{transform:none}}
+#cover{position:absolute;inset:0;background:#17191b url(img/cover.jpg?v=9) 72% 50%/cover;opacity:0;visibility:hidden;transition:opacity 1.1s,visibility 1.1s}[data-state=load] #cover{opacity:1;visibility:visible;animation:push 40s ease-out both}@keyframes push{from{transform:scale(1.09)}to{transform:none}}
 #shade{position:absolute;inset:0;display:none;background:linear-gradient(90deg,#0b0c0ee6 0,#0b0c0ea8 30%,#0b0c0e30 58%,transparent 74%),linear-gradient(0deg,#0b0c0ecc 0,transparent 34%)}[data-state=load] #shade,[data-state=menu] #shade{display:block}
 #load,#menu{flex-direction:column;justify-content:flex-end;padding:5vmin var(--r) var(--b) var(--l);gap:clamp(14px,3vh,30px)}
 #load h1,#menu h1{margin-bottom:auto}
@@ -120,7 +120,7 @@ select{background:#0d0f11;border:1px solid #f3efe655;padding:8px 12px;font-size:
 #hud #hp{background:linear-gradient(90deg,var(--glass) 55%,transparent);padding:10px 16px 12px;width:min(300px,34vw)}#hp .bar{height:9px;background:#f6f0e233;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}#hpfill{background:linear-gradient(90deg,#f6f0e2,#fff)}#hpn{font-size:44px}
 #hud #ammo{background:linear-gradient(270deg,var(--glass) 55%,transparent);padding:8px 16px 10px 44px}
 #hud #cash{background:linear-gradient(90deg,var(--glass) 55%,transparent);bottom:124px;padding:0 40px 0 16px;color:#b6f09a}
-#ts{grid-template-columns:128px 104px 128px;background:none;box-shadow:none;filter:drop-shadow(0 3px 10px #0005)}#ts span{padding:7px 12px}#ts .us{background:#1f7fc9;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}#ts .them{background:#d23f2d;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}#goal{background:var(--glass);align-self:stretch;display:grid;place-content:center;margin:0 -12px;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}
+#ts{grid-template-columns:128px 104px 128px;background:none;box-shadow:none;filter:drop-shadow(0 3px 10px #0005)}#ts span{padding:7px 12px}#ts .us{background:linear-gradient(180deg,#24506ff0,#1a3a52e0);box-shadow:inset 0 3px 0 #5aa2d6;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}#ts .them{background:linear-gradient(180deg,#6b2a22f0,#4c1f1ae0);box-shadow:inset 0 3px 0 #d8604c;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}#goal{background:var(--glass);align-self:stretch;display:grid;place-content:center;margin:0 -12px;clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,var(--slant) 100%)}
 .kr{background:var(--glass)}#feed .kr.me{background:#0f2231eb}#sb>div,#room,#talk div,#rad,#tip2,#radio p,#grab{background:#0f2231d9}
 #buy{background:linear-gradient(180deg,#0c1d2bf2,#0c1d2bd1)}#buy h2{font-size:44px}.col h3{background:none;padding:0 0 4px;border-bottom:2px solid #f6f0e25c;font-size:20px}.it{border:0;background:linear-gradient(180deg,#f6f0e21f,#f6f0e230);clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);transition:background .12s}.it:hover{background:#f6f0e24d}.it.own{background:linear-gradient(180deg,#ff5a2c59,#ff5a2ca8)}.it b{color:#b6f09a}.it img{filter:brightness(1.35) contrast(1.05)}
 #bdone,#clip{clip-path:polygon(var(--slant) 0,100% 0,calc(100% - var(--slant)) 100%,0 100%);padding:0 38px}
@@ -182,7 +182,7 @@ const fail = e => { console.error(e); document.getElementById('ltext').textConte
 try {
   const T = await import('three');
   window.THREE = T; window.RoundedBoxGeometry = (await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js')).RoundedBoxGeometry;
-  for (const f of ['core', 'cpp', 'render', 'world', 'town', 'war', 'maps', 'weapons', 'guns', 'guns2', 'hands', 'moves', 'knife', 'enemy', 'fx', 'link', 'voice', 'net', 'team', 'replay', 'radio', 'keys', 'game', 'touch']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js?v=17'; s.onload = ok; s.onerror = () => no(new Error('missing js/' + f + '.js')); document.head.append(s); });
+  for (const f of ['core', 'cpp', 'render', 'world', 'town', 'war', 'maps', 'weapons', 'guns', 'guns2', 'hands', 'moves', 'knife', 'enemy', 'marks', 'fx', 'link', 'voice', 'net', 'team', 'replay', 'radio', 'keys', 'game', 'touch']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js?v=18'; s.onload = ok; s.onerror = () => no(new Error('missing js/' + f + '.js')); document.head.append(s); });
   await boot();
 } catch (e) { fail(e); }
 </script>

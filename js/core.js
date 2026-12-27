@@ -16,7 +16,7 @@ const mtx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) =>
   new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), v3(s, s, s));
 
 const SUN = v3(-0.46, 0.68, -0.57).normalize(); // direction towards the sun
-const SUN_COL = new THREE.Color(1.0, 0.93, 0.80);
+const SUN_COL = new THREE.Color(1.0, 0.92, 0.78);
 
 /* ---------- merged geometry builder ---------- */
 class Builder {

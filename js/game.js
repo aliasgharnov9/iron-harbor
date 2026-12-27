@@ -216,7 +216,7 @@ async function boot() {
   bindInput(); $('best').textContent = (+store.get('best', 0)).toLocaleString(); await prog('Ready', 1); document.body.dataset.state = 'menu'; requestAnimationFrame(loop);
 }
 // opening scene: three soldiers in front of the truck, looking into the low sun
-const MENU = { x: 0, z: -11, yaw: Math.PI - .12, squad: [] }, autoQ = () => coarse() ? 'phone' : 'high';
+const MENU = { x: 9.5, z: -4.5, yaw: 1.7, squad: [] }, autoQ = () => coarse() ? 'phone' : 'high';
 function menuSquad() {
   const M = MENU, f = v3(-Math.sin(M.yaw), 0, -Math.cos(M.yaw)), r = v3(Math.cos(M.yaw), 0, -Math.sin(M.yaw)); M.squad = [];
   for (const [t, a, b, turn, crouch, aim] of [['rifleman', .55, 0, .25, 0, 0], ['heavy', 1.75, .9, -.35, 0, 0], ['rusher', -.45, 1.3, .5, 1, 1]]) {

@@ -38,18 +38,18 @@ class Builder {
     }
     return this;
   }
-  geometry() {
+  geometry(slim = false) { // slim: directions and colours in one byte each, for the big static pieces
     // points that are the same in every way are stored once: the graphics card then has far less to work out
     const g = new THREE.BufferGeometry(), n = this.P.length / 3, src = [[this.P, 3], [this.N, 3], [this.U, 2], [this.C, 3]], D = new Float32Array(n * 11), I = new Int32Array(D.buffer), ix = new Uint32Array(n); let size = 1; while (size < n * 2) size *= 2; const tab = new Int32Array(size).fill(-1); let m = 0;
     for (let i = 0; i < n; i++) {
       let o = m * 11; const s = o; for (const [a, k] of src) for (let q = 0; q < k; q++) D[o++] = Math.round(a[i * k + q] * 32768) / 32768 + 0; let h = 17; for (let q = 0; q < 11; q++) { h = Math.imul(h ^ I[s + q], 0x9E3779B1); h ^= h >>> 15; }
       let p = h & (size - 1); for (; ;) { const e = tab[p]; if (e < 0) { tab[p] = m; ix[i] = m++; break; } let same = true; for (let q = 0; q < 11; q++) if (I[e * 11 + q] !== I[s + q]) { same = false; break; } if (same) { ix[i] = e; break; } p = (p + 1) & (size - 1); }
     }
-    let at = 0; for (const [name, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const a = new Float32Array(m * k); for (let i = 0; i < m; i++) for (let q = 0; q < k; q++) a[i * k + q] = D[i * 11 + at + q]; at += k; g.setAttribute(name, new THREE.BufferAttribute(a, k)); }
+    let at = 0; for (const [name, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const nr = name === 'normal', by = slim && (nr || name === 'color'), K = by ? 4 : k, a = by ? nr ? new Int8Array(m * 4) : new Uint8Array(m * 4) : new Float32Array(m * k); for (let i = 0; i < m; i++) for (let q = 0; q < k; q++) { const v = D[i * 11 + at + q]; a[i * K + q] = by ? nr ? Math.round(v * 127) : Math.min(255, Math.round(v * 255)) : v; } at += k; g.setAttribute(name, new THREE.BufferAttribute(a, K, by)); }
     g.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(ix) : ix, 1)); g.computeBoundingSphere(); return g;
   }
-  mesh(mat, cast = true, recv = true) {
-    const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = cast; m.receiveShadow = recv; return m;
+  mesh(mat, cast = true, recv = true, slim = false) {
+    const m = new THREE.Mesh(this.geometry(slim), mat); m.castShadow = cast; m.receiveShadow = recv; return m;
   }
 }
 const _bc = new Map();

@@ -76,6 +76,11 @@ async function buildSky() { // fair-weather clouds over a deep blue, marched onc
       if(d.y<0.) c=mix(hz,vec3(.26,.24,.20),smoothstep(0.,-.12,d.y)); gl_FragColor=vec4(c,1.); }`, { t: { value: noiseTex } });
   rt.scissorTest = true; for (let i = 0; i < 16; i++) { rt.scissor.set(0, i * H / 16, W, H / 16); drawQuad(m, rt); renderer.getContext().flush(); if (i % 4 === 3) await new Promise(r => setTimeout(r)); } rt.scissorTest = false; m.dispose();
   rt.texture.mapping = THREE.EquirectangularReflectionMapping;
+  { // the soft light of the whole sky as nine numbers, so matt surfaces need no look-ups for it
+    const w = 64, h = 32, t = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), q = fsq('uniform sampler2D t; void main(){ vec3 c=vec3(0.); for(int j=0;j<4;j++)for(int i=0;i<4;i++) c+=min(texture2D(t,vUv+(vec2(i,j)-1.5)/vec2(256.,128.)).rgb,vec3(20.)); gl_FragColor=vec4(c/16.,1.); }', { t: { value: rt.texture } }), D = new Float32Array(w * h * 4), S = Array.from({ length: 9 }, () => [0, 0, 0]), A = [Math.PI, 2.094395, 2.094395, 2.094395, .785398, .785398, .785398, .785398, .785398]; drawQuad(q, t); renderer.readRenderTargetPixels(t, 0, 0, w, h, D); t.dispose(); q.dispose();
+    const Y = (x, y, z) => [.282095, .488603 * y, .488603 * z, .488603 * x, 1.092548 * x * y, 1.092548 * y * z, .315392 * (3 * z * z - 1), 1.092548 * x * z, .546274 * (x * x - y * y)]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const ph = ((i + .5) / w - .5) * 2 * Math.PI, th = ((j + .5) / h - .5) * Math.PI, c = Math.cos(th), y = Y(Math.cos(ph) * c, Math.sin(th), Math.sin(ph) * c), da = 2 * Math.PI / w * Math.PI / h * c, o = (j * w + i) * 4; for (let k = 0; k < 9; k++) for (let e = 0; e < 3; e++) S[k][e] += D[o + e] * y[k] * da * A[k]; }
+    const V = S.map((s, k) => `vec3(${s.map(x => (x * [.282095, .488603, .488603, .488603, 1.092548, 1.092548, .315392, 1.092548, .546274][k]).toFixed(5)).join()})`), C = THREE.ShaderChunk, fn = `vec3 skySoft(vec3 n){ return max(${V[0]}+${V[1]}*n.y+${V[2]}*n.z+${V[3]}*n.x+${V[4]}*(n.x*n.y)+${V[5]}*(n.y*n.z)+${V[6]}*(3.*n.z*n.z-1.)+${V[7]}*(n.x*n.z)+${V[8]}*(n.x*n.x-n.y*n.y),vec3(0.)); }`;
+    let e = C.envmap_physical_pars_fragment; const a = 'vec4 envMapColor = textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 );', b = 'vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );'; if (!e.includes(a) || !e.includes(b)) throw Error('sky light'); e = e.replace(a, 'vec4 envMapColor = vec4(skySoft(worldNormal)*.31831,1.);').replace(b, `#ifdef MATT\n vec4 envMapColor = vec4(skySoft(reflectVec)*.31831,1.);\n#else\n ${b}\n#endif`); C.envmap_physical_pars_fragment = fn + '\n' + e; }
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(rt.texture).texture; scene.environmentIntensity = 1.0;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: rt.texture } },
@@ -102,10 +107,10 @@ const GI_HOOK = `
   { vec3 wN=inverseTransformDirection(normal,viewMatrix); vec4 gi=texture(giT,(wPos+wN*.75-giO)/giS); float sv=max(gi.a*gi.a*.25+gi.a*.75,.34);
     reflectedLight.indirectDiffuse*=sv; reflectedLight.indirectDiffuse+=gi.rgb*1.7*diffuseColor.rgb*(1.-metalness*0.); reflectedLight.indirectSpecular*=smoothstep(.02,.55,gi.a); reflectedLight.indirectSpecular+=gi.rgb*material.specularColor*.5; }
 `;
-function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std', grime = 0, ...o }) {
+function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std', grime = 0, matt = 0, ...o }) {
   const T = TEX[tex] || {};
   const m = new THREE.MeshStandardMaterial({ color, map: T.map || null, normalMap: T.normalMap || null, roughnessMap: T.orm || null, metalnessMap: T.orm || null, roughness: rough, metalness: metal, vertexColors: true, ...o });
-  m.normalScale.set(ns, ns);
+  m.normalScale.set(ns, ns); if (kind === 'wall' || kind === 'pave' || kind === 'leaf' || matt) m.defines = { ...m.defines, MATT: 1 };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u || {});
     let f = s.fragmentShader, v = s.vertexShader;
@@ -114,10 +119,10 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
       #ifdef USE_MAP
         vec4 tx=texture2D(map,vMapUv); diffuseColor.rgb*=tx.rgb;
         #ifdef USE_COLOR
-          diffuseColor.rgb*=mix(vec3(1.),vColor,tx.a);
+          diffuseColor.rgb*=mix(vec3(1.),vColor.rgb,tx.a);
         #endif
       #elif defined(USE_COLOR)
-        diffuseColor.rgb*=vColor;
+        diffuseColor.rgb*=vColor.rgb;
       #endif
       ${kind === 'decal' ? 'diffuseColor.a*=tx.a;' : ''}`).replace('#include <color_fragment>', '');
     if (grime) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -149,6 +154,11 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
           diffuseColor.rgb*=.90+.36*(n1.g-.24); diffuseColor.rgb*=1.-.13*smoothstep(.50,.72,n3.g)*side; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.74,.69,.62),low*.6*side); vec3 bk=texture2D(tBrick,bu*.40).rgb; diffuseColor.rgb=mix(diffuseColor.rgb,bk*1.1,hole); }` : `
         { vec4 n1=texture2D(tNoise,wPos.xz*.021), n2=texture2D(tNoise,wPos.zx*.13+.3); float op=texture(giT,(wPos+vec3(0.,.7,0.)-giO)/giS).a; diffuseColor.rgb*=(.80+.42*(n1.r-.10))*(.80+.44*texture2D(tNoise,wPos.xz*.41).g); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.82,.74),smoothstep(.46,.62,n1.g*.6+n2.r*.4)*.6); float nr=smoothstep(.55,.2,op+(n2.g-.5)*.5); diffuseColor.rgb*=1.-.22*nr; roughnessFactor*=1.-.18*smoothstep(.52,.64,n2.r); }`)).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + GI_HOOK);
     } else f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + GI_HOOK);
+    if (kind === 'hill') f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { vec3 hn=normalize(vNormal); hn=(vec4(hn,0.)*viewMatrix).xyz; vec4 a=texture2D(tNoise,wPos.xz*.0061), b=texture2D(tNoise,wPos.xz*.027+.4), c=texture2D(tNoise,vec2(wPos.x+wPos.z,wPos.y*2.2)*.021), e=texture2D(tNoise,wPos.zx*.11+.2);
+        float steep=smoothstep(.80,.60,abs(hn.y)+(b.r-.5)*.5), bush=smoothstep(.50,.56,b.g*.55+e.r*.45+(a.r-.5)*.5)*(1.-steep*.75); vec3 grass=mix(vec3(.150,.150,.066),vec3(.265,.225,.115),smoothstep(.35,.65,a.g)); vec3 rock=mix(vec3(.23,.195,.15),vec3(.44,.39,.31),smoothstep(.34,.66,c.r))*(.7+.6*e.g);
+        vec3 g=mix(grass*(.72+.56*e.g),rock,steep); g=mix(g,vec3(.045,.066,.028)*(.6+.9*e.b),bush*.92); diffuseColor.rgb=g*(.55+.45*diffuseColor.rgb/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.01)); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec4 q=texture2D(tNoise,wPos.xz*.031+wPos.y*.012), r=texture2D(tNoise,wPos.zx*.09+wPos.y*.03); normal=normalize(normal+(viewMatrix*vec4((q.r-.5)*1.5+(r.r-.5)*.9,0.,(q.g-.5)*1.5+(r.g-.5)*.9,0.)).xyz); }');
     if (kind === 'leaf') { // the sun shines through leaves, and a light wind moves them
       v = v.replace('#include <common>', '#include <common>\nuniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n if(position.y>.12&&position.y<16.){ float w=sin(time*1.3+position.x*.7+position.z*.5)*.6+sin(time*3.1+position.x*3.+position.y*4.+position.z*2.)*.4; transformed+=vec3(.018,.006,.013)*w; }');
       f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n { float s=reflectedLight.directDiffuse.g+reflectedLight.directDiffuse.r; reflectedLight.directDiffuse+=reflectedLight.directDiffuse*vec3(.30,.34,.05); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.20,.24,.08); }');
@@ -166,7 +176,7 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
       { float nv=saturate(dot(normal,normalize(vViewPosition))); vec3 wn=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(.30+.30*pow(1.-nv,3.)*(.6+.4*wn.y))+vec3(.80,.90,1.)*.10*pow(1.-nv,4.)*(.55+.45*wn.y); }`); // a little sky light on cloth edges, so nobody melts into a dark wall
     s.fragmentShader = f; s.vertexShader = v;
   };
-  m.customProgramCacheKey = () => kind + grime; return m;
+  m.customProgramCacheKey = () => kind + grime + matt; return m;
 }
 
 /* ---------- planar reflections for the puddles ---------- */

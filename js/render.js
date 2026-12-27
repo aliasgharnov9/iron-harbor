@@ -152,8 +152,7 @@ function mat({ tex, color = 0xffffff, rough = 1, metal = 1, ns = 1, kind = 'std'
         float dirt=k2.g; diffuseColor.rgb*=.72+.55*dirt; float fd=clamp(1.-length(vViewPosition)*.11,0.,1.); float wv=(sin(vBind.x*2400.)*sin(vBind.y*2400.)+sin(vBind.z*2400.)*sin(vBind.y*2400.))*fd*vMat.z; diffuseColor.rgb*=1.+.14*wv;`);
       f = f.replace('#include <normal_fragment_maps>', `{ vec3 gp=vec3(tri(tNoise,vBind*7.,bn).b-.5,tri(tNoise,vBind*7.+.31,bn).b-.5,tri(tNoise,vBind*7.+.67,bn).b-.5); normal=normalize(normal+gp*.9*vMat.z); }`);
     }
-    if (kind === 'arm') { f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { vec4 d1=texture2D(tNoise,vMapUv*9.), d2=texture2D(tNoise,vMapUv*31.); float w=sin(vMapUv.x*2600.)*sin(vMapUv.y*2600.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1)))*vec3(1.08,1.02,.86),.6); diffuseColor.rgb*=.50+.50*d1.g+.30*(d2.b-.4)+.07*w; }').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 q=vec3(texture2D(tNoise,vMapUv*26.).b-.5,texture2D(tNoise,vMapUv*26.+.37).b-.5,0.); normal=normalize(normal+q*.55); }'); }
-    if (kind === 'soldier' || kind === 'arm') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    if (kind === 'soldier' || kind === 'body') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float nv=saturate(dot(normal,normalize(vViewPosition))); vec3 wn=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(.17+.22*pow(1.-nv,3.)*(.6+.4*wn.y)); }`); // a little sky light on cloth edges, so nobody melts into a dark wall
     s.fragmentShader = f; s.vertexShader = v;
   };

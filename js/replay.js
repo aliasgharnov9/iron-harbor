@@ -17,7 +17,7 @@ const Replay = {
   },
   // every kill gets points; only the best one is kept
   kill(v, part) {
-    if (part === 'blast' || Player.gOn) return; const w = Player.cur, d = v.pos.distanceTo(Player.pos), s = 60 + (part === 'head' ? 45 : 0) + Math.min(d, 60) * 1.3 + Math.min(Medal.run, 5) * 28 + (WEAPONS[w].bolt ? 30 : 0) + (Player.ground ? 0 : 25);
+    if (part === 'blast' || Player.gOn || WEAPONS[Player.cur].melee) return; const w = Player.cur, d = v.pos.distanceTo(Player.pos), s = 60 + (part === 'head' ? 45 : 0) + Math.min(d, 60) * 1.3 + Math.min(Medal.run, 5) * 28 + (WEAPONS[w].bolt ? 30 : 0) + (Player.ground ? 0 : 25);
     if (d < 4 || s <= Math.max(this.best?.s || 0, this.wait?.s || 0)) return; if (this.wait && Game.time - this.wait.t > .4) this.cut();
     const who = Game.enemies.filter(e => e instanceof Fighter && e.root.visible && this.seat(e) >= 0).map(e => ({ s: e.seat, look: e.agent, w: e.wpn, k: e.root.scale.x })); this.wait = { s, w, d, part, run: Medal.run, seat: this.seat(v), who, name: v.name || v.tagged, t: Game.time };
   },

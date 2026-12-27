@@ -34,12 +34,9 @@ const RELOAD = {
   },
   // after every shot of a sniper rifle: the right hand opens and closes the bolt
   cycle: { gun: [[0, 0, 0, 0, 0, 0, 0], [.22, -.012, .008, .012, .05, .05, .10], [.48, -.02, .004, .035, .09, .06, .17], [.66, -.012, .010, .006, .04, .04, .10], [.80, -.006, .004, .004, .02, .02, .13], [1, 0, 0, 0, 0, 0, 0]], R: [[.04, 'grip'], [.20, 'knob'], [.80, 'knob'], [.98, 'grip']], bolt: [[0, 0, 0], [.22, 0, 0], [.33, 1, 0], [.47, 1, 1], [.53, 1, 1], [.67, 1, 0], [.78, 0, 0]] },
-  // first time a gun comes out: the hand also makes it ready
-  ready: { L: [[0, 'low'], [.22, 'low'], [.46, 'rack'], [.62, 'rack'], [.88, 'hold']], gun: [[0, 0, 0, 0, 0, 0, 0], [.30, -.015, .01, .02, .06, .10, .02], [.48, -.02, .02, .03, .08, .12, .10], [.62, -.02, .018, .045, .08, .12, .08], [.80, -.006, .004, .01, .03, .04, 0], [1, 0, 0, 0, 0, 0, 0]], bolt: [[0, 0, 0], [.47, 0, 0], [.56, 0, 1], [.60, 0, 1], [.64, 0, 0]], ev: [[.52, 'clack', .5, 1.05, .4], [.63, 'clack', .6, 1.35, .7]] },
-  draw: { L: [[0, 'low'], [.18, 'low'], [.62, 'hold']], bolt: [[0, 0, 0]], ev: [[.55, 'thud', .12, 2.2, .25]] },
 };
 const Moves = {
-  jolt: 0, jv: 0, dT: 1, dS: 'draw', evI: -1, key: '', trig: 0, off: [0, 0, 0, 0, 0, 0], seen: {},
+  jolt: 0, jv: 0, dT: 1, dS: 'outLong', evI: -1, key: '', trig: 0, off: [0, 0, 0, 0, 0, 0], seen: {},
   // left hand: what it holds in front, half its size, and how the hand lies there
   HOLD: { rifle: [[0, .036, -.31], [.024, .024, .09]], ak: [[0, .036, -.245], [.0215, .031, .09]], smg: [[0, .036, -.262], [.0192, .029, .08]], pdw: [[0, -.030, -.118], [.023, .028, .030]], autoshot: [[0, .036, -.30], [.024, .032, .10]], dmr: [[0, .040, -.31], [.029, .024, .10]], scout: [[0, .004, -.27], [.021, .024, .10]], titan: [[0, .010, -.265], [.023, .026, .10]], lmg: [[0, .026, -.31], [.024, .027, .10]], shotgun: [[0, .014, -.345], [.023, .023, .075]] },
   RACK: { ak: [.030, .0555, -.066], autoshot: [.024, .050, -.045], lmg: [.028, .050, -.045], rifle: [.004, .070, .050], dmr: [.004, .070, .050], smg: [-.020, .069, -.300], pdw: [-.028, .046, -.17] }, TAP: { rifle: [-.017, .022, -.030], dmr: [-.017, .022, -.030], pdw: [-.024, .040, -.16], smg: [-.022, .070, -.300] }, BACK: { ak: .072, autoshot: .06, lmg: .06, smg: 0, pdw: 0, rifle: .045, dmr: .045, titan: .075, scout: .080 },
@@ -48,6 +45,8 @@ const Moves = {
   poseOf(k, n) {
     const C = this.P ||= {}, id = k + n; if (C[id]) return C[id]; const w = WEAPONS[k], G = VM.guns[k]; let p;
     if (n === 'low') p = Object.assign(Hands.pose('L', [-.18, -.52, -.16], [.35, .25, -.9], [-.5, .8, .1], [[0, 9, 0], [.01, .01, .01]], { max: [.35, .45, .3], tmax: [.1, .2, .2] }), { eye: 1 });
+    else if (n === 'grip' && w.melee) p = Hands.pose('R', [0, -.056, .028], [-.22, .10, -.97], [.90, .12, .42], [[0, -.060, .036], [.0115, .055, .0150], 0], { r: .034, d: .070, opp: -.12, topen: -.1 });
+    else if (n === 'hold' && w.melee) p = Object.assign(Hands.pose('L', [-.185, -.205, -.40], [.42, .42, -.80], [-.80, .30, -.50], [[-.185, -.205, -.40], [.018, .018, .018]], { r: .036, d: .074, opp: -.05, tmax: [.45, .5, .5] }), { eye: 1 });
     else if (n === 'grip') { const box = [[0, -.060, .036], [.0155, .055, .0215], -.24]; p = w.pist ? Hands.pose('R', [0, -.046, .022], [-.13, -.10, -.985], [.90, .10, .42], box, { r: .036, d: .074, opp: -.15, topen: -.1, fix: { 0: [0, -.30, .34, .42] } }) : Hands.pose('R', [.002, -.066, .040], [-.12, -.16, -.975], [.92, .10, .38], box, { r: .036, d: .072, opp: -.12, topen: -.1, fix: { 0: [0, -.26, .32, .42] } }); }
     else if (n === 'hold') { if (w.pist) p = Hands.pose('L', [-.010, -.062, -.004], [.50, .06, -.86], [-.80, -.42, -.42], [[0, -.060, .012], [.028, .048, .034], -.20], { r: .044, d: .074, opp: .10, topen: -.3, tmax: [.05, .25, .15] }); else { const [c, h] = this.HOLD[k], t = Math.max(.024, h[1]); p = Hands.pose('L', c, [.60, .16, -.78], [-.40, -.91, -.05], [c, h], { r: t + .017, d: .084, opp: .05, topen: -.35, tmax: [.10, .3, .3], follow: 1 }); if (w.shell) p.bolt = 1; } }
     else if (n === 'mag') {
@@ -72,15 +71,18 @@ const Moves = {
   },
   /* ---- playing ---- */
   at(K, t, out) { let i = 1; while (i < K.length - 1 && K[i][0] <= t) i++; const A = K[i - 1], B = K[i] || A, u = clamp((t - A[0]) / Math.max(1e-5, B[0] - A[0])), s = u * u * (3 - 2 * u); for (let j = 1; j < A.length; j++) out[j - 1] = lerp(A[j], B[j], s); if (out.length > 6) out[6] = A[7] ?? 1; return out; },
-  start() { this.dT = 0; this.evI = -1; this.dS = this.seen[Player.cur] || WEAPONS[Player.cur].bolt || WEAPONS[Player.cur].shell ? 'draw' : 'ready'; this.seen[Player.cur] = true; },
+  start() { const w = WEAPONS[Player.cur]; if (!w || !this.pivot) return; this.dT = 0; this.evI = -1; this.id = ''; this.dS = w.melee ? 'knifeOut' : w.pist ? 'outPist' : w.bolt ? 'outBolt' : w.shell ? 'outPump' : 'outLong'; this.og = RELOAD[this.dS].gun[0].slice(1); Hands.L.fresh = Hands.R.fresh = true; },
+  // seconds until a gun can be fired after it is picked up, and how long the whole movement takes
+  eq: { knife: .32, scout: .85, titan: .95, dmr: .75, lmg: 1, shotgun: .68, autoshot: .68, smg: .55, pdw: .55 }, ready(k) { return this.eq[k] || (WEAPONS[k].pist ? .42 : .66); },
   // which movement is playing now, how far it is, and what it knocks on
   now(P, w, dt) {
     let S = null, t = 0, id = ''; if (P.rel) { S = RELOAD[this.type(P.cur)]; t = P.relT; id = 'r' + P.cur + (w.shell ? this.loop = t < (this.lt || 0) - .3 ? (this.loop || 0) + 1 : this.loop || 0 : ''); this.lt = t; this.dT = 1; } else if (w.bolt && P.pumpT < 1) { S = RELOAD.cycle; t = P.pumpT; id = 'c' + P.ammo[P.cur].mag; this.dT = 1; }
-    else if (this.dT < 1 && !P.next) { S = RELOAD[this.dS]; this.dT = Math.min(1, this.dT + dt / (this.dS === 'ready' ? w.pist ? .95 : 1.1 : .62)); t = this.dT; id = 'd' + P.cur; if (P.sprayT < .05 || P.look > 0 || (P.ads > .3 && t > .15)) this.dT = 1; }
-    if (id !== this.id) { this.id = id; this.evI = -1; } if (S?.ev) for (let i = this.evI + 1; i < S.ev.length; i++) { const [et, snd, vol, rate, hit, dry] = S.ev[i]; if (t < et) break; this.evI = i; if (dry && S !== RELOAD.ready && !this.empty) continue; Audio3.play(snd, vol, rate * rand(.96, 1.04)); this.jv += hit * 1.5; if (P.rel) { P.krx += hit * .0022 * (i % 2 ? 1 : -1); P.kry += hit * rand(-.0016, .0016); } }
+    else if (w.melee && Knife.t < 1) { S = RELOAD[Knife.kind === 'stab' ? 'stab' : Knife.n % 2 ? 'slashA' : 'slashB']; t = Knife.t; id = 'k' + Knife.n; }
+    else if (this.dT < 1 && !P.next) { S = RELOAD[this.dS]; this.dT = Math.min(1, this.dT + dt / (this.ready(P.cur) * (w.melee ? 2 : 1.5))); t = this.dT; id = 'd' + P.cur; if (P.sprayT < .05 || P.look > 0 || (P.ads > .3 && t > .15)) this.dT = 1; }
+    if (id !== this.id) { this.id = id; this.evI = -1; } if (S?.ev) for (let i = this.evI + 1; i < S.ev.length; i++) { const [et, snd, vol, rate, hit, dry] = S.ev[i]; if (t < et) break; this.evI = i; if (dry && !this.empty) continue; Audio3.play(snd, vol, rate * rand(.96, 1.04)); this.jv += hit * 1.5; if (P.rel) { P.krx += hit * .0022 * (i % 2 ? 1 : -1); P.kry += hit * rand(-.0016, .0016); } }
     this.S = S; this.t = t;
     // the knock on the gun when metal meets metal
-    this.jv += (-this.jolt * 520 - this.jv * 26) * Math.min(dt, .033); this.jolt += this.jv * Math.min(dt, .033); const o = this.off; if (S?.gun) this.at(S.gun, t, o); else o.fill(0); const kk = this.og ||= [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 6; i++) kk[i] = damp(kk[i], o[i], 22, dt); const T = Game.time, live = P.rel ? 1 : 0; o.length = 6; for (let i = 0; i < 6; i++) o[i] = kk[i]; o[1] += this.jolt * .22; o[3] += this.jolt * 1.3 + live * Math.sin(T * 5.1) * .006; o[5] += live * Math.sin(T * 3.7) * .010 - this.jolt * .5; return o;
+    this.jv += (-this.jolt * 520 - this.jv * 26) * Math.min(dt, .033); this.jolt += this.jv * Math.min(dt, .033); const o = this.off; if (S?.gun) this.at(S.gun, t, o); else o.fill(0); const kk = this.og ||= [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 6; i++) kk[i] = damp(kk[i], o[i], S?.fast ? 70 : S?.L ? 30 : 22, dt); const T = Game.time, live = P.rel ? 1 : 0; o.length = 6; for (let i = 0; i < 6; i++) o[i] = kk[i]; o[1] += this.jolt * .22; o[3] += this.jolt * 1.3 + live * Math.sin(T * 5.1) * .006; o[5] += live * Math.sin(T * 3.7) * .010 - this.jolt * .5; if (w.melee) { o[3] -= .50; o[4] += .16; o[5] += .30; } return o;
   },
   mat(k, p, out) { // the place of a pose in the eye's space
     _mv.compose(p.p, p.q, _one); if (!p.eye) { if (p.mag) _mv.premultiply(this.Mm); else if (p.knob) { _hv.fromArray(p.knob).applyMatrix4(this.Bm); _mv.elements[12] += _hv.x - p.knob[0]; _mv.elements[13] += _hv.y - p.knob[1]; _mv.elements[14] += _hv.z - p.knob[2]; } else if (p.bolt) _mv.premultiply(this.Bm); _mv.premultiply(this.Gm); } _mv.decompose(out.p, out.q, _ms); out.a = p.a; return out;
@@ -96,17 +98,18 @@ const Moves = {
     // magazine
     if (P.rel && S?.mag) this.at(S.mag, t, M); else { M.fill(0); M[6] = S && k === 'scout' || w.shell || k === 'scout' ? 0 : 1; } G.mag.visible = M[6] > .5 && (k !== 'pistol' || M[1] < -.02); G.mag.position.copy(piv); G.mag.rotation.set(M[3], M[4], M[5]); _hv.copy(piv).applyQuaternion(G.mag.quaternion); G.mag.position.sub(_hv); G.mag.position.x += M[0]; G.mag.position.y += M[1]; G.mag.position.z += M[2]; G.mag.updateMatrix(); this.Mm.copy(G.mag.matrix);
     // bolt, slide or pump
-    let lift = 0, back = 0; if (S?.bolt && (S.all || S === RELOAD.cycle || S === RELOAD.ready || this.empty)) { const b = this.at(S.bolt, t, this.b2 ||= [0, 0]); lift = b[0]; back = b[1]; } const B = G.bolt, len = w.pist ? .036 : this.BACK[k] || .04; let z = back * len;
-    if (w.pist) z = Math.max(z, this.slide(P, w, a)); else if (w.shell) { z = P.pumpT < 1 ? Math.sin(Math.PI * smooth(.25, .85, P.pumpT)) * .085 : 0; } else if (!w.bolt) z = Math.max(z, P.slide * .04); const ay = k === 'titan' ? .046 : .022, an = lift * 1.0; B.rotation.z = an; B.position.set(Math.sin(an) * ay, ay - Math.cos(an) * ay, z); B.updateMatrix(); this.Bm.copy(B.matrix); g.updateMatrix(); this.Gm.copy(g.matrix);
+    let lift = 0, back = 0; if (S?.bolt && (S.all || S === RELOAD.cycle || S === RELOAD[this.dS] || this.empty)) { const b = this.at(S.bolt, t, this.b2 ||= [0, 0]); lift = b[0]; back = b[1]; } const B = G.bolt, len = w.pist ? .036 : this.BACK[k] || .04; let z = back * len;
+    if (w.pist) z = Math.max(z, this.slide(P, w, a)); else if (w.shell) { z = P.pumpT < 1 ? Math.sin(Math.PI * smooth(.25, .85, P.pumpT)) * .085 : S === RELOAD.outPump ? back * .085 : 0; } else if (!w.bolt) z = Math.max(z, P.slide * .04); const ay = k === 'titan' ? .046 : .022, an = lift * 1.0; B.rotation.z = an; B.position.set(Math.sin(an) * ay, ay - Math.cos(an) * ay, z); B.updateMatrix(); this.Bm.copy(B.matrix); g.updateMatrix(); this.Gm.copy(g.matrix);
     // hands
     const N = VM.nade, gren = N.g.visible && (P.gB > .5 || !g.visible), see = g.visible || gren, L = Hands.L, R = Hands.R; L.m.visible = R.m.visible = see; if (!see) { L.fresh = R.fresh = true; return; }
     if (gren) this.grenade(P, dt); else {
       this.hand(L, k, S?.L ? this.trackL(S, k) : HOLDS, t, dt, S?.L ? this.id[0] + k : 'h' + k); const own = S?.R && (S !== RELOAD.magbolt || this.empty); this.hand(R, k, own ? S.R : GRIPS, t, dt, own ? this.id[0] + k : 'g' + k); if (P.next && P.sw < 1) { const l = this.mat(k, this.poseOf(k, 'low'), this.lx ||= { p: v3(), q: new THREE.Quaternion() }), f = smooth(1, .25, P.sw); L.out.p.lerp(l.p, f); L.out.q.slerp(l.q, f); L.id = 'x'; }
       this.trig = damp(this.trig, Input.fire && !P.rel && P.alive ? 1 : P.ads > .5 ? .45 : 0, 30, dt); if (!S?.R) { const q = R.out.a, f = this.trig; q[1] = lerp(q[1], -.20, f); q[2] = lerp(q[2], .66, f); q[3] = lerp(q[3], .62, f); }
     }
+    if (w.melee && !gren) { const o = this.og; L.out.p.x -= o[0] * .28; L.out.p.y += (g.position.y - w.hip[1] - o[1]) * .8 - Math.abs(o[0]) * .12; L.out.p.z -= o[2] * .3; }
     const h = w.hip, gx = g.position.x - h[0], gy = g.position.y - h[1]; Hands.place(L, _he.set(-.27 + gx * .5, -.50 + gy * .45, -.02)); Hands.place(R, _he.set(.27 + gx * .5, -.47 + gy * .45, .10));
   },
-  trackL(S, k) { if (this.empty || S.all || S === RELOAD.ready || S === RELOAD.draw || S === RELOAD.magbolt) return S.L; const c = this.short ||= new Map(); if (!c.has(S)) { const i = S.L.findIndex(x => x[1] === 'rack' || x[1] === 'tap'); c.set(S, [...S.L.slice(0, i), [Math.min(.93, S.L[i - 1][0] + .19), 'hold']]); } return c.get(S); },
+  trackL(S, k) { if (this.empty || S.all || S === RELOAD[this.dS] || S === RELOAD.magbolt) return S.L; const c = this.short ||= new Map(); if (!c.has(S)) { const i = S.L.findIndex(x => x[1] === 'rack' || x[1] === 'tap'); c.set(S, [...S.L.slice(0, i), [Math.min(.93, S.L[i - 1][0] + .19), 'hold']]); } return c.get(S); },
   slide(P, w, a) { return Math.max(P.slide * .035, a.mag === 0 && !P.rel ? .032 : 0); },
   grenade(P, dt) { // right hand round the grenade, left hand on the ring of the pin
     const N = VM.nade, C = this.P ||= {}, r = C.nR ||= Hands.pose('R', [0, -.004, 0], [-.15, .35, -.92], [1, .1, .1], [[0, -.002, 0], [.029, .034, .029]], { r: .050, d: .084, opp: -.1, tmax: [.4, .5, .5] }), o = C.nO ||= Hands.pose('R', [0, -.004, 0], [-.15, .35, -.92], [1, .1, .1], [[0, 9, 0], [.01, .01, .01]], { r: .050, d: .084, max: [.25, .3, .2], tmax: [.05, .1, .1] }), l = C.nL ||= Hands.pose('L', [-.026, .052, 0], [.62, .42, -.66], [-.55, .82, .1], [[-.026, .052, 0], [.010, .010, .006]], { r: .022, d: .124, opp: -.5, tmax: [.7, .7, .6] });

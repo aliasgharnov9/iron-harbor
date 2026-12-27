@@ -84,6 +84,6 @@ async function buildWeapons(step) {
     const n = nadeModel(), g = new THREE.Group(), left = new THREE.Group(); g.add(n.g, left); g.visible = false; VM.root.add(g); VM.nade = { g, left, ...{ body: n.g, lever: n.lever, pin: n.pin } }; VM.nadeModel = n.g.clone(); VM.nadeModel.traverse(o => { o.castShadow = o.isMesh; });
     await step();
   }
-  buildArmoury(mk); realGuns(); detailedGuns(); Moves.props(); stamps(); await step();
+  buildArmoury(mk); Knife.build(mk); realGuns(); detailedGuns(); Moves.props(); stamps(); await step();
   VM.simpleRifle = (() => { const g = new THREE.Group(), r = rifleParts(true); for (const k of ['metal', 'poly', 'steel']) { const B0 = r.b[k]; for (const s of [r.mag, r.bolt]) { B0.P.push(...s[k].P); B0.N.push(...s[k].N); B0.U.push(...s[k].U); B0.C.push(...s[k].C); } } return finish(r.b, g); })();
 }

@@ -76,7 +76,7 @@ const Team = {
   },
   died(by) { this.resp = TDM.respawn; this.pay(TDM.death); this.kill(by ? by.e : null, Player, by ? by.part : 'blast'); if (!this.over) banner(by ? 'Killed by ' + by.e.name : 'You blew yourself up', (by ? Medal.report(by.e.name, by.part === 'blast' ? 'nade' : by.e.wpn, by.e.fromMe) : '') + 'Back in ' + TDM.respawn + ' seconds. ' + (Input.touch ? 'Tap Buy to change weapons' : `Press ${Keys.label('KeyB')} to buy`)); },
   check() { if (Net.on || this.over) return; const w = this.score.findIndex(s => s >= this.limit()); if (w >= 0) this.finish(w); },
-  finish(w) { this.over = 8; Buy.hide(); banner(w === Player.team ? 'Victory' : 'Defeat', 'A new match starts in 8 seconds'); },
+  finish(w) { this.over = 8; this.hudT = 0; Buy.hide(); banner(w === Player.team ? 'Victory' : 'Defeat', 'A new match starts in 8 seconds'); },
   tick(dt) {
     if (!this.on()) return; if (this.buyT > 0) { const o = this.buyT; this.buyT -= dt; if (Math.ceil(o) !== Math.ceil(this.buyT) && this.buyT < 3 && this.buyT > 0) Audio3.play('click', .5, 1.2); if (this.buyT <= 0) { Audio3.play('head', .5, .6); banner('Fight', 'First team to ' + this.limit() + ' kills wins'); } }
     for (const w of this.walls) w.visible = this.buyT > 0;
@@ -91,7 +91,7 @@ const Team = {
   join(t, moved) { Player.team = t; for (const p of Net.peers.values()) p.r.side(); if (moved) { Net.spawn(); banner('You changed sides', 'The teams are even again'); } Net.board(); },
   hud() {
     const m = Player.team; $('us').textContent = this.score[m]; $('them').textContent = this.score[1 - m]; $('goal').textContent = this.buyT > 0 ? Math.ceil(this.buyT) : 'First to ' + this.limit(); $('ts').classList.toggle('buying', this.buyT > 0);
-    const sb = $('sb'), on = !!KEY.Tab || this.showSb || this.over > 0; sb.hidden = !on; if (!on) return; const L = Net.on ? [{ n: Net.name, k: Net.k, d: Net.d, t: m, me: 1 }, ...[...Net.peers.values()].map(p => ({ n: p.name, k: p.m === Net.m ? p.k : 0, d: p.m === Net.m ? p.d : 0, t: p.r.team }))] : [{ n: this.name, k: Player.k, d: Player.d, t: m, me: 1 }, ...this.bots.map(b => ({ n: b.name, k: b.k, d: b.d, t: b.team }))];
+    const sb = $('sb'), on = !!KEY.Tab || this.showSb || this.over > 0; sb.hidden = !on; document.body.classList.toggle('over', (Net.on ? Net.overT : this.over) > 0); if (!on) return; const L = Net.on ? [{ n: Net.name, k: Net.k, d: Net.d, t: m, me: 1 }, ...[...Net.peers.values()].map(p => ({ n: p.name, k: p.m === Net.m ? p.k : 0, d: p.m === Net.m ? p.d : 0, t: p.r.team }))] : [{ n: this.name, k: Player.k, d: Player.d, t: m, me: 1 }, ...this.bots.map(b => ({ n: b.name, k: b.k, d: b.d, t: b.team }))];
     sb.replaceChildren(...[m, 1 - m].map((t, i) => { const c = document.createElement('div'); c.className = i ? 'them' : 'us'; const row = (a, cl) => { const r = document.createElement('p'); r.className = cl; r.append(...a.map(x => { const s = document.createElement('span'); s.textContent = x; return s; })); return r; }; c.append(row([i ? 'Enemies' : 'Your team', 'Kills', 'Deaths'], 'h'), ...L.filter(x => x.t === t).sort((a, b) => b.k - a.k || a.d - b.d).map(x => row([x.n, x.k, x.d], x.me ? 'me' : ''))); return c; }));
   },
   init() { // the see-through barrier in front of each base during the buy phase
